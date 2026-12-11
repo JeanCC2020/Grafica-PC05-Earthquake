@@ -20,10 +20,16 @@ class SeismicAudioEngine:
             pygame.mixer.pre_init(frequency=sample_rate, size=-16, channels=2, buffer=512)
             pygame.mixer.init()
             pygame.mixer.set_num_channels(8)
-            pygame.mixer.set_reserved(2)
+            pygame.mixer.set_reserved(6)
             self.enabled = True
             self.rumble_channel = pygame.mixer.Channel(0)
             self.alert_channel = pygame.mixer.Channel(1)
+            self.unit_siren_channels = {
+                1: pygame.mixer.Channel(2),
+                2: pygame.mixer.Channel(3),
+                3: pygame.mixer.Channel(4),
+            }
+            self.heli_channel = pygame.mixer.Channel(5)
             self._synthesize_all()
         except pygame.error:
             self.enabled = False
@@ -165,6 +171,18 @@ class SeismicAudioEngine:
         amb_wave = 0.62 * np.sin(ph_amb) + 0.26 * np.sin(2.0 * ph_amb) + 0.10 * np.sin(3.0 * ph_amb)
         self.sounds["siren_ambulance"] = self._to_sound(amb_wave * self._env_adsr(len(t_amb), 0.02, 0.16) * 0.52)
 
+        # 14. Motor y rotor de helicóptero ("heli_rotor": golpe rítmico ~11.5 Hz + turbina ~440 Hz)
+        dur_heli = 2.0
+        t_h = np.linspace(0, dur_heli, int(sr * dur_heli), endpoint=False, dtype=np.float32)
+        raw_h = rng.normal(0.0, 0.7, len(t_h))
+        # Filtro pasa-bajas aproximado para banda grave (65–180 Hz)
+        low_h = np.convolve(raw_h, np.ones(140) / 140.0, mode="same")
+        blade_thump = 0.55 + 0.45 * np.sin(2.0 * np.pi * 11.5 * t_h)
+        sub_rotor = 0.35 * np.sin(2.0 * np.pi * 68.0 * t_h) * blade_thump
+        turbine = 0.08 * np.sin(2.0 * np.pi * 440.0 * t_h) + 0.04 * np.sin(2.0 * np.pi * 880.0 * t_h)
+        heli_wave = (low_h * blade_thump * 2.4 + sub_rotor + turbine) * 0.55
+        self.sounds["heli_rotor"] = self._to_sound(heli_wave)
+
     def start_quake_rumble(self) -> None:
         if self.enabled and self.rumble_channel and "quake_rumble" in self.sounds:
             self.rumble_channel.stop()
@@ -181,6 +199,41 @@ class SeismicAudioEngine:
         # También detener cualquier sonido de caída de rocas en curso al terminar el sismo
         if self.enabled and "rockfall" in self.sounds:
             self.sounds["rockfall"].stop()
+
+    def start_unit_siren(self, unit_type: int) -> None:
+        if not self.enabled:
+            return
+        siren_map = {1: "siren_fire", 2: "siren_ambulance", 3: "siren_police"}
+        sname = siren_map.get(unit_type)
+        ch = getattr(self, "unit_siren_channels", {}).get(unit_type)
+        if ch is not None and sname in self.sounds:
+            ch.stop()
+            ch.set_volume(0.55)
+            ch.play(self.sounds[sname], loops=-1, fade_ms=120)
+
+    def stop_unit_siren(self, unit_type: int) -> None:
+        if not self.enabled:
+            return
+        ch = getattr(self, "unit_siren_channels", {}).get(unit_type)
+        if ch is not None and ch.get_busy():
+            ch.fadeout(350)
+
+    def stop_all_unit_sirens(self) -> None:
+        if not self.enabled:
+            return
+        for ch in getattr(self, "unit_siren_channels", {}).values():
+            if ch.get_busy():
+                ch.fadeout(200)
+
+    def start_heli_rotor(self) -> None:
+        if self.enabled and getattr(self, "heli_channel", None) is not None and "heli_rotor" in self.sounds:
+            if not self.heli_channel.get_busy():
+                self.heli_channel.set_volume(0.45)
+                self.heli_channel.play(self.sounds["heli_rotor"], loops=-1, fade_ms=300)
+
+    def stop_heli_rotor(self) -> None:
+        if self.enabled and getattr(self, "heli_channel", None) is not None and self.heli_channel.get_busy():
+            self.heli_channel.fadeout(500)
 
     def play(self, name: str) -> None:
         if not self.enabled or name not in self.sounds:

@@ -29,6 +29,9 @@ class EducationalHUD:
         self.font_small = pygame.font.SysFont(font_family, 14, bold=False)
         self.font_micro = pygame.font.SysFont(font_family, 13, bold=True)
         self.font_tag = pygame.font.SysFont(font_family, 13, bold=True)
+        self.font_modal_title = pygame.font.SysFont(font_family, 24, bold=True)
+        self.font_modal_sub = pygame.font.SysFont(font_family, 17, bold=True)
+        self.font_modal_rule = pygame.font.SysFont(font_family, 16, bold=True)
 
     def resize(self, width: int, height: int) -> None:
         new_w = max(1, int(width))
@@ -59,6 +62,24 @@ class EducationalHUD:
         ts = font.render(render_text, True, color)
         surf.blit(ts, pos)
         return ts
+
+    def _draw_rich_segments(
+        self,
+        surf: pygame.Surface,
+        font: pygame.font.Font,
+        segments: list,
+        pos: tuple,
+        max_x: int = 0,
+    ) -> None:
+        cx, cy = pos
+        for text, col in segments:
+            if max_x > 0 and cx >= max_x:
+                break
+            sh = font.render(text, True, self.SHADOW_RGB)
+            ts = font.render(text, True, col)
+            surf.blit(sh, (cx + 1, cy + 1))
+            surf.blit(ts, (cx, cy))
+            cx += ts.get_width()
 
     @staticmethod
     def _draw_star_icon(surf: pygame.Surface, cx: int, cy: int, r: int, color: tuple) -> None:
@@ -862,7 +883,8 @@ class EducationalHUD:
 
         # 8. Modal inicial con reglas claras y tema "Tres personas hacen un tigre"
         if getattr(sim, "phase", None) == getattr(sim, "PHASE_INTRO", "INTRO"):
-            mw, mh = 800, 388
+            mw = min(880, self.width - 80)
+            mh = min(440, self.height - 120)
             mrect = pygame.Rect(self.width // 2 - mw // 2, self.height // 2 - mh // 2, mw, mh)
             msurf = pygame.Surface((mw, mh), pygame.SRCALPHA)
             pygame.draw.rect(msurf, self.BG_DARK, msurf.get_rect(), border_radius=14)
@@ -873,39 +895,47 @@ class EducationalHUD:
             t2_str = "Proverbio: Si 3 testigos distintos reportan un hecho, se confirma como realidad."
             self._draw_text(
                 surf,
-                self.font_title,
+                self.font_modal_title,
                 t1_str,
-                (255, 230, 120),
-                (mrect.centerx - self.font_title.size(t1_str)[0] // 2, mrect.y + 22),
+                (255, 255, 255),
+                (mrect.centerx - min(mw - 40, self.font_modal_title.size(t1_str)[0]) // 2, mrect.y + 22),
                 shadow=True,
+                max_width=mw - 40,
             )
             self._draw_text(
                 surf,
-                self.font_sub,
+                self.font_modal_sub,
                 t2_str,
-                (150, 225, 255),
-                (mrect.centerx - self.font_sub.size(t2_str)[0] // 2, mrect.y + 56),
+                (255, 228, 125),
+                (mrect.centerx - min(mw - 48, self.font_modal_sub.size(t2_str)[0]) // 2, mrect.y + 60),
                 shadow=True,
+                max_width=mw - 48,
             )
-            rules = [
-                "1. FILTRA RUMORES: Inspecciona reportes 1/3 o 2/3. Pulsa [C] Verificar o [X] Descartar Rumor (+150 pts).",
-                "2. DESPACHA (3/3): Solo cuando sea [3/3 TIGRE CONFIRMADO], envía [1] Bomberos, [2] SAMU o [3] Serenazgo.",
-                "3. EVACUACIÓN: Pulsa [E] para evacuar ciudadanos hacia los parques seguros de Miraflores.",
-                "4. VICTORIA (Máx. 4:00 min): Resuelve las 3 emergencias confirmadas antes que acabe el tiempo.",
-                "5. DERROTA: Si despachas a rumores, descartas reales (-30% credibilidad) o dejas vencer 2 reales.",
+            c_txt = (238, 245, 255)
+            c_amber = (255, 212, 95)
+            c_red = (255, 125, 115)
+            c_cyan = (120, 220, 255)
+            c_green = (125, 255, 175)
+            rich_rules = [
+                [("1. FILTRA RUMORES: ", c_amber), ("Inspecciona ", c_txt), ("[1/3 RUMOR]", c_amber), (". Pulsa ", c_txt), ("[C]", c_cyan), (" Verificar o ", c_txt), ("[X]", c_red), (" Descartar (+150 pts).", c_green)],
+                [("2. DESPACHA (3/3): ", c_red), ("Solo si es ", c_txt), ("[3/3 TIGRE]", c_red), (", envía ", c_txt), ("[1/2/3]", c_cyan), (" (Bomberos, SAMU o Serenazgo).", c_txt)],
+                [("3. EVACUACIÓN: ", c_green), ("Pulsa ", c_txt), ("[E]", c_green), (" para evacuar ciudadanos hacia los parques seguros de Miraflores.", c_txt)],
+                [("4. VICTORIA (Máx. 4:00 min): ", c_cyan), (f"Resuelve las {tgt_t} emergencias confirmadas antes que acabe el tiempo.", c_txt)],
+                [("5. DERROTA: ", c_red), ("Si despachas a rumores, descartas reales (-30% cred.) o pierdes 2 reales.", c_txt)],
             ]
-            ry = mrect.y + 96
-            for rline in rules:
-                self._draw_text(surf, self.font_body, rline, (238, 245, 255), (mrect.x + 28, ry), shadow=True, max_width=mw - 56)
-                ry += 34
+            ry = mrect.y + 104
+            for segs in rich_rules:
+                self._draw_rich_segments(surf, self.font_modal_rule, segs, (mrect.x + 30, ry), max_x=mrect.right - 24)
+                ry += 38
 
-            sbtn = pygame.Rect(mrect.centerx - 170, mrect.y + 306, 340, 52)
+            sbtn = pygame.Rect(mrect.centerx - 170, mrect.bottom - 76, 340, 56)
             self._draw_crisp_button(surf, sbtn, "INICIAR SIMULACRO [ESPACIO]", (28, 146, 88), (180, 255, 215), font=self.font_title)
             self.buttons.append((sbtn, "START"))
 
         elif getattr(sim, "game_over", False):
             win = getattr(sim, "victory", False)
-            mw, mh = 760, 280
+            mw = min(820, self.width - 80)
+            mh = min(310, self.height - 120)
             mrect = pygame.Rect(self.width // 2 - mw // 2, self.height // 2 - mh // 2, mw, mh)
             msurf = pygame.Surface((mw, mh), pygame.SRCALPHA)
             pygame.draw.rect(msurf, (8, 22, 16, 252) if win else (28, 10, 14, 252), msurf.get_rect(), border_radius=14)
@@ -920,34 +950,34 @@ class EducationalHUD:
             )
             self._draw_text(
                 surf,
-                self.font_title,
+                self.font_modal_title,
                 end_title,
                 (135, 255, 190) if win else (255, 140, 130),
-                (mrect.centerx - min(mw - 40, self.font_title.size(end_title)[0]) // 2, mrect.y + 30),
+                (mrect.centerx - min(mw - 40, self.font_modal_title.size(end_title)[0]) // 2, mrect.y + 30),
                 shadow=True,
                 max_width=mw - 40,
             )
             self._draw_text(
                 surf,
-                self.font_body,
+                self.font_modal_rule,
                 end_reason,
                 (242, 248, 255),
-                (mrect.centerx - min(mw - 48, self.font_body.size(end_reason)[0]) // 2, mrect.y + 80),
+                (mrect.centerx - min(mw - 48, self.font_modal_rule.size(end_reason)[0]) // 2, mrect.y + 84),
                 shadow=True,
                 max_width=mw - 48,
             )
             self._draw_text(
                 surf,
-                self.font_sub,
+                self.font_modal_sub,
                 stats,
-                (255, 225, 125),
-                (mrect.centerx - min(mw - 48, self.font_sub.size(stats)[0]) // 2, mrect.y + 126),
+                (255, 228, 125),
+                (mrect.centerx - min(mw - 48, self.font_modal_sub.size(stats)[0]) // 2, mrect.y + 136),
                 shadow=True,
                 max_width=mw - 48,
             )
 
-            rbtn = pygame.Rect(mrect.centerx - 135, mrect.y + 188, 270, 48)
-            self._draw_crisp_button(surf, rbtn, "JUGAR DE NUEVO [R]", (38, 110, 192), (165, 220, 255), font=self.font_sub)
+            rbtn = pygame.Rect(mrect.centerx - 145, mrect.bottom - 74, 290, 52)
+            self._draw_crisp_button(surf, rbtn, "JUGAR DE NUEVO [R]", (38, 110, 192), (165, 220, 255), font=self.font_title)
             self.buttons.append((rbtn, "RESET"))
 
         return surf

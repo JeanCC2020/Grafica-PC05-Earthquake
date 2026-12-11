@@ -48,6 +48,7 @@ class EmergencyUnit:
     target_incident: Optional[Incident] = None
     is_available: bool = True
     work_timer: float = 0.0
+    arrived_at_scene: bool = False
 
 
 @dataclass
@@ -279,6 +280,8 @@ class EducationalSeismicSimulation:
     def reset(self, skip_intro: bool = False) -> None:
         if self.audio is not None and hasattr(self.audio, "stop_quake_rumble"):
             self.audio.stop_quake_rumble()
+        if self.audio is not None and hasattr(self.audio, "stop_all_unit_sirens"):
+            self.audio.stop_all_unit_sirens()
 
         self.phase = self.PHASE_NORMAL if skip_intro else self.PHASE_INTRO
         self.phase_label = "ESPERANDO INICIO" if not skip_intro else "NORMAL (T-8.0s AL SISMO)"
@@ -311,7 +314,7 @@ class EducationalSeismicSimulation:
         self.credibility = 100          # Credibilidad operativa de la Central 911 (0% = Derrota)
         self.rescued_count = 0
         self.resolved_tigers = 0        # Emergencias reales (3/3 reportes) resueltas con éxito
-        self.target_tigers_to_win = 3   # Meta para ganar la partida
+        self.target_tigers_to_win = 4   # Meta para ganar la partida
         self.missed_tigers = 0          # Emergencias reales vencidas sin atención (2 = Derrota)
         self.false_dispatches = 0       # Despachos precipitados a rumores 1/3 sin verificar
         self.incidents_spawned = False
@@ -461,17 +464,17 @@ class EducationalSeismicSimulation:
 
     def _random_point_in_reducto_aurora(self) -> np.ndarray:
         for _ in range(30):
-            gz = self.rng.uniform(-36.0, 36.0)
-            gx = self.rng.uniform(16.0, 42.0)
+            gz = self.rng.uniform(-48.0, 48.0)
+            gx = self.rng.uniform(18.0, 58.0)
             if not self._is_inside_building(gx, gz):
                 return np.array([gx, self.get_terrain_y(gx, gz), gz], dtype=np.float32)
         return self._random_point_in_city_grid()
 
     def _random_point_in_city_grid(self) -> np.ndarray:
         for _ in range(50):
-            gz = self.rng.uniform(-48.0, 44.0)
+            gz = self.rng.uniform(-62.0, 58.0)
             coast_x = -17.0 - 0.18 * gz
-            gx = self.rng.uniform(coast_x + 3.0, 42.0)
+            gx = self.rng.uniform(coast_x + 2.5, 58.0)
             if not self._is_inside_building(gx, gz):
                 return np.array([gx, self.get_terrain_y(gx, gz), gz], dtype=np.float32)
         return np.array([2.2, self.get_terrain_y(2.2, 4.0), 4.0], dtype=np.float32)
@@ -510,21 +513,21 @@ class EducationalSeismicSimulation:
             [0.32, 0.90, 0.92],
         ]
         zone_counts = [
-            ("PARQUE_KENNEDY", 14),
-            ("MALECON", 30),
-            ("AV_LARCO", 16),
-            ("AV_BENAVIDES", 18),
-            ("AV_PARDO", 14),
-            ("AV_AREQUIPA", 18),
-            ("AV_ESPINAR", 18),
-            ("AV_ANGAMOS", 20),
-            ("AV_RICARDO_PALMA", 14),
-            ("AV_28_JULIO", 16),
-            ("AV_REDUCTO", 18),
-            ("AV_ARMENDARIZ", 20),
-            ("OVALO_GUTIERREZ", 22),
-            ("REDUCTO_AURORA", 26),
-            ("CIUDAD_GENERAL", 36),
+            ("PARQUE_KENNEDY", 16),
+            ("MALECON", 40),
+            ("AV_LARCO", 20),
+            ("AV_BENAVIDES", 24),
+            ("AV_PARDO", 18),
+            ("AV_AREQUIPA", 24),
+            ("AV_ESPINAR", 22),
+            ("AV_ANGAMOS", 26),
+            ("AV_RICARDO_PALMA", 20),
+            ("AV_28_JULIO", 22),
+            ("AV_REDUCTO", 26),
+            ("AV_ARMENDARIZ", 28),
+            ("OVALO_GUTIERREZ", 30),
+            ("REDUCTO_AURORA", 44),
+            ("CIUDAD_GENERAL", 60),
         ]
         idx = 0
         for zone_name, count in zone_counts:
@@ -648,6 +651,8 @@ class EducationalSeismicSimulation:
         self.end_reason = reason
         if self.audio is not None and hasattr(self.audio, "stop_quake_rumble"):
             self.audio.stop_quake_rumble()
+        if self.audio is not None and hasattr(self.audio, "stop_all_unit_sirens"):
+            self.audio.stop_all_unit_sirens()
         self._play_audio("resolved" if victory else "error_buzz")
         self.status_banner = f"{title}: {reason}"
 
@@ -776,7 +781,7 @@ class EducationalSeismicSimulation:
             return
         self.incidents_spawned = True
 
-        # 3 emergencias reales dispersas por todo Miraflores + 2 rumores falsos distantes (55s–70s)
+        # 4 emergencias reales dispersas por todo Miraflores + 3 rumores falsos distantes (55s–70s)
         spots = [
             (
                 "Derrumbe en el Malecón",
@@ -787,7 +792,7 @@ class EducationalSeismicSimulation:
                 True,
                 2,      # Ya inicia con 2/3 testigos -> falta 1 para confirmar
                 5.0,
-                120.0,
+                125.0,
             ),
             (
                 "Rumor: Tsunami en Óvalo Gutiérrez",
@@ -832,6 +837,28 @@ class EducationalSeismicSimulation:
                 1,
                 9.0,
                 145.0,
+            ),
+            (
+                "Incendio en Subestación Eléctrica",
+                "Extremo Este / Av. Rep. de Panamá - Aurora",
+                np.array([38.0, self.get_terrain_y(38.0, -6.0), -6.0], dtype=np.float32),
+                1,
+                "EXPLOSION_GAS",
+                True,
+                1,
+                11.0,
+                155.0,
+            ),
+            (
+                "Rumor: Deslizamiento en Quebrada",
+                "Extremo Sur / Quebrada Armendáriz",
+                np.array([6.0, self.get_terrain_y(6.0, 42.0), 42.0], dtype=np.float32),
+                3,
+                "FALSO_RUMOR",
+                False,  # FALSO RUMOR (2/3 testigos; dura 64s)
+                2,
+                999.0,
+                64.0,
             ),
         ]
         self.incidents = [
@@ -971,13 +998,13 @@ class EducationalSeismicSimulation:
                 u.is_available = False
                 u.target_incident = inc
                 u.work_timer = 3.2
+                u.arrived_at_scene = False
                 inc.assigned_unit = unit_type
-                siren_map = {
-                    1: "siren_fire",
-                    2: "siren_ambulance",
-                    3: "siren_police",
-                }
-                self._play_audio(siren_map.get(unit_type, "dispatch_ok"))
+                if self.audio is not None and hasattr(self.audio, "start_unit_siren"):
+                    self.audio.start_unit_siren(unit_type)
+                else:
+                    siren_map = {1: "siren_fire", 2: "siren_ambulance", 3: "siren_police"}
+                    self._play_audio(siren_map.get(unit_type, "dispatch_ok"))
                 self.status_banner = f"DESPACHO 911: {u.name} en camino hacia '{inc.title}' [3/3 CONFIRMADO]."
                 return
 
@@ -1241,6 +1268,11 @@ class EducationalSeismicSimulation:
                     u.pos += (diff / dist) * 9.0 * dt
                     u.pos[1] = self.get_terrain_y(float(u.pos[0]), float(u.pos[2]))
                 else:
+                    if not u.arrived_at_scene:
+                        u.arrived_at_scene = True
+                        if self.audio is not None and hasattr(self.audio, "stop_unit_siren"):
+                            self.audio.stop_unit_siren(u.unit_type)
+                        self._play_audio("dispatch_ok")
                     u.work_timer -= dt
                     if u.work_timer <= 0.0:
                         inc = u.target_incident

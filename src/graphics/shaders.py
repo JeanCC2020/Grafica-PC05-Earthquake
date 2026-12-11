@@ -172,22 +172,50 @@ void main() {
     vec3 lightTint = isNight ? vec3(0.68, 0.78, 0.98) : vec3(1.0, 0.98, 0.95);
     vec3 lit = baseCol * (ambient + diff * (isNight ? 0.42 : 0.68)) * lightTint;
 
-    // Iluminación nocturna de la ciudad:
-    // 1) Ventanas iluminadas en las fachadas verticales de los edificios
-    if (isNight && vType > 1.5 && vType < 2.5) {
+    // Iluminación arquitectónica fotorrealista para edificaciones (vType == 2.0)
+    if (vType > 1.5 && vType < 2.5) {
         float wallMask = 1.0 - smoothstep(0.35, 0.75, abs(norm.y));
-        if (wallMask > 0.1 && vFragPos.y > 2.25) {
+        float roofMask = smoothstep(0.65, 0.95, norm.y);
+
+        // Iluminación hemisférica (cielo azulado arriba, rebote cálido abajo) + AO de base
+        float hemi = 0.5 + 0.5 * norm.y;
+        vec3 hemiCol = mix(vec3(0.28, 0.25, 0.22), vec3(0.55, 0.72, 0.96), hemi);
+        float aoBase = mix(0.64, 1.0, smoothstep(0.0, 1.4, max(0.0, vFragPos.y - 0.1)));
+        lit = mix(lit, lit * (0.78 + 0.34 * hemiCol), 0.55) * aoBase;
+
+        // Azoteas más oscuras y definidas
+        if (roofMask > 0.1) {
+            lit *= mix(1.0, 0.78, roofMask);
+        }
+
+        // Fachadas con muros cortina / ventanas procedurales de vidrio y losas de concreto
+        if (wallMask > 0.1 && vFragPos.y > 0.35) {
             float uCoord = (abs(norm.x) > abs(norm.z)) ? vFragPos.z : vFragPos.x;
-            vec2 winGrid = vec2(uCoord * 3.4, (vFragPos.y - 2.0) * 3.2);
+            vec2 winGrid = vec2(uCoord * 3.4, vFragPos.y * 3.2);
             vec2 cell = floor(winGrid);
             vec2 f = fract(winGrid);
-            float frame = step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.78);
+            float frame = step(0.16, f.x) * step(f.x, 0.84) * step(0.20, f.y) * step(f.y, 0.80);
             float rnd = hash21(cell + floor(vFragPos.xz * 0.25));
-            // En Onda S algunos sectores parpadean ligeramente
-            float flicker = (vLocalWaveAmp > 0.45 && rnd > 0.86) ? (0.4 + 0.6 * step(0.0, sin(uTime * 24.0 + rnd * 40.0))) : 1.0;
-            if (rnd > 0.42 && frame > 0.5) {
-                vec3 winCol = (rnd > 0.78) ? vec3(0.88, 0.94, 1.0) : vec3(1.0, 0.82, 0.42);
-                lit += winCol * (0.72 * wallMask * flicker);
+            float bldgTone = hash21(floor(vFragPos.xz * 0.25));
+
+            if (frame > 0.5) {
+                float fresnel = pow(1.0 - max(dot(norm, viewDir), 0.0), 3.0);
+                vec3 halfDirG = normalize(lightDir + viewDir);
+                float specG = pow(max(dot(norm, halfDirG), 0.0), 48.0);
+                vec3 glassSky = isNight ? vec3(0.08, 0.14, 0.26) : vec3(0.32, 0.56, 0.82);
+                vec3 glassCol = mix(glassSky, vec3(0.75, 0.88, 1.0), fresnel * 0.65 + bldgTone * 0.15);
+                glassCol += vec3(0.95, 0.97, 1.0) * specG * (isNight ? 0.35 : 0.75);
+                lit = mix(lit, glassCol, wallMask * 0.72);
+
+                float flicker = (vLocalWaveAmp > 0.45 && rnd > 0.86) ? (0.4 + 0.6 * step(0.0, sin(uTime * 24.0 + rnd * 40.0))) : 1.0;
+                if (rnd > 0.44) {
+                    vec3 winCol = (rnd > 0.78) ? vec3(0.88, 0.94, 1.0) : vec3(1.0, 0.82, 0.44);
+                    float glowStrength = isNight ? 0.72 : 0.14;
+                    lit += winCol * (glowStrength * wallMask * flicker);
+                }
+            } else {
+                // Franjas de concreto / losa entre pisos
+                lit *= 0.86;
             }
         }
     }

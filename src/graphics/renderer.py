@@ -131,7 +131,7 @@ class MirafloresRendererApp:
         self.width = width
         self.height = height
         self.is_fullscreen = False
-        self.view_mode = 0
+        self.view_mode = 2  # Iniciar en Modo Táctico 911 por defecto
 
         pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
         pygame.init()
@@ -175,6 +175,10 @@ class MirafloresRendererApp:
         self.cam_yaw = np.radians(22.0)
         self.cam_pitch = np.radians(34.0)
         self.cam_dist = 34.0
+        self.target_cam_target = self.cam_target.copy()
+        self.target_cam_yaw = self.cam_yaw
+        self.target_cam_pitch = self.cam_pitch
+        self.target_cam_dist = self.cam_dist
         self.dragging = False
         self.last_mouse = (0, 0)
 
@@ -1133,33 +1137,39 @@ class MirafloresRendererApp:
                         if not self.hud.panel_hidden and event.pos[0] >= self.width - 444 and 110 <= event.pos[1] <= self.height - 68:
                             self.hud.inc_scroll = max(0, self.hud.inc_scroll - 1)
                         else:
-                            self.cam_dist = max(8.0, self.cam_dist - 3.5)
+                            self.target_cam_dist = max(8.0, self.target_cam_dist - 5.0)
                     elif event.button == 5:
                         if not self.hud.panel_hidden and event.pos[0] >= self.width - 444 and 110 <= event.pos[1] <= self.height - 68:
                             self.hud.inc_scroll += 1
                         else:
-                            self.cam_dist = min(145.0, self.cam_dist + 4.5)
+                            self.target_cam_dist = min(220.0, self.target_cam_dist + 6.5)
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     self.dragging = False
                 elif event.type == pygame.MOUSEMOTION and self.dragging:
                     dx = event.pos[0] - self.last_mouse[0]
                     dy = event.pos[1] - self.last_mouse[1]
                     self.last_mouse = event.pos
-                    self.cam_yaw -= dx * 0.006
-                    self.cam_pitch = np.clip(self.cam_pitch + dy * 0.006, 0.22, 1.48)
+                    self.target_cam_yaw -= dx * 0.006
+                    self.target_cam_pitch = float(np.clip(self.target_cam_pitch + dy * 0.006, 0.22, 1.48))
 
             keys = pygame.key.get_pressed()
-            move_sp = 26.0 * dt
+            move_sp = 32.0 * dt
             forward = np.array([-np.sin(self.cam_yaw), 0.0, -np.cos(self.cam_yaw)], dtype=np.float32)
             right = np.array([np.cos(self.cam_yaw), 0.0, -np.sin(self.cam_yaw)], dtype=np.float32)
             if keys[pygame.K_w]:
-                self.cam_target += forward * move_sp
+                self.target_cam_target += forward * move_sp
             if keys[pygame.K_s]:
-                self.cam_target -= forward * move_sp
+                self.target_cam_target -= forward * move_sp
             if keys[pygame.K_a]:
-                self.cam_target -= right * move_sp
+                self.target_cam_target -= right * move_sp
             if keys[pygame.K_d]:
-                self.cam_target += right * move_sp
+                self.target_cam_target += right * move_sp
+
+            cam_lerp = 1.0 - math.exp(-12.0 * dt)
+            self.cam_target += (self.target_cam_target - self.cam_target) * cam_lerp
+            self.cam_yaw += (self.target_cam_yaw - self.cam_yaw) * cam_lerp
+            self.cam_pitch += (self.target_cam_pitch - self.cam_pitch) * cam_lerp
+            self.cam_dist += (self.target_cam_dist - self.cam_dist) * cam_lerp
 
             self.sim.update(dt)
 
@@ -1187,7 +1197,7 @@ class MirafloresRendererApp:
 
             aspect_ratio = self.width / max(1, self.height)
             view = look_at_matrix(eye + shake, self.cam_target + shake * 0.3, np.array([0.0, 1.0, 0.0], dtype=np.float32))
-            proj = perspective_matrix(46.0, aspect_ratio, 0.5, 450.0)
+            proj = perspective_matrix(46.0, aspect_ratio, 0.5, 600.0)
 
             if self.view_mode == 0:
                 glClearColor(0.03, 0.06, 0.12, 1.0)
