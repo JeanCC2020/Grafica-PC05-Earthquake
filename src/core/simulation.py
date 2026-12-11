@@ -88,6 +88,7 @@ class MonitoringHelicopter:
     active: bool = False
     state: str = "EN_BASE"
     rotor_angle: float = 0.0
+    target_incident: Optional[Incident] = None
 
 
 class EducationalSeismicSimulation:
@@ -268,9 +269,10 @@ class EducationalSeismicSimulation:
     def _init_safe_parks(self) -> None:
         park_specs = [
             ("Parque Kennedy (Zona Segura)", -0.8, 1.4, 2.8),
-            ("Parque Central 7 de Junio (Zona Segura)", 0.4, -1.2, 2.4),
-            ("Parque del Amor — Malecón (Zona Segura)", -13.5, 4.5, 2.2),
-            ("Parque Raimondi — Malecón (Zona Segura)", -12.2, -9.5, 2.3),
+            ("Parque Reducto (Zona Segura Este)", 18.0, 14.0, 3.2),
+            ("Parque María Reiche (Malecón Norte)", -20.0, -16.0, 3.0),
+            ("Parque Grau / Faro (Malecón Oeste)", -24.0, -24.0, 2.8),
+            ("Parque Clorinda Matto (Aurora)", 32.0, -12.0, 3.0),
         ]
         self.safe_parks = []
         for name, px, pz, rad in park_specs:
@@ -282,6 +284,8 @@ class EducationalSeismicSimulation:
             self.audio.stop_quake_rumble()
         if self.audio is not None and hasattr(self.audio, "stop_all_unit_sirens"):
             self.audio.stop_all_unit_sirens()
+        if self.audio is not None and hasattr(self.audio, "stop_heli_rotor"):
+            self.audio.stop_heli_rotor()
 
         self.phase = self.PHASE_NORMAL if skip_intro else self.PHASE_INTRO
         self.phase_label = "ESPERANDO INICIO" if not skip_intro else "NORMAL (T-8.0s AL SISMO)"
@@ -346,9 +350,10 @@ class EducationalSeismicSimulation:
         self._init_helicopters()
 
     def _init_units(self) -> None:
-        u1_pos = np.array([4.5, self.get_terrain_y(4.5, 4.0), 4.0], dtype=np.float32)
-        u2_pos = np.array([8.0, self.get_terrain_y(8.0, -3.5), -3.5], dtype=np.float32)
-        u3_pos = np.array([-3.0, self.get_terrain_y(-3.0, -2.0), -2.0], dtype=np.float32)
+        # Bases descentralizadas en distintos cuadrantes de Miraflores (lejos de Parque Kennedy)
+        u1_pos = np.array([28.0, self.get_terrain_y(28.0, 14.0), 14.0], dtype=np.float32)    # Bomberos Este
+        u2_pos = np.array([-10.0, self.get_terrain_y(-10.0, -28.0), -28.0], dtype=np.float32)  # SAMU Norte
+        u3_pos = np.array([-14.0, self.get_terrain_y(-14.0, 16.0), 16.0], dtype=np.float32)   # Serenazgo Oeste
         self.units = [
             EmergencyUnit(1, "Bomba Miraflores 28", u1_pos.copy(), u1_pos.copy()),
             EmergencyUnit(2, "Ambulancia SAMU-01", u2_pos.copy(), u2_pos.copy()),
@@ -599,45 +604,46 @@ class EducationalSeismicSimulation:
                 idx += 1
 
     def _init_helicopters(self) -> None:
-        self.helipad_center = np.array([26.0, self.get_terrain_y(26.0, 18.0), 18.0], dtype=np.float32)
-        base1 = np.array([24.0, self.get_terrain_y(24.0, 16.0) + 0.60, 16.0], dtype=np.float32)
-        base2 = np.array([28.0, self.get_terrain_y(28.0, 16.0) + 0.60, 16.0], dtype=np.float32)
-        base3 = np.array([26.0, self.get_terrain_y(26.0, 20.5) + 0.60, 20.5], dtype=np.float32)
+        # Helipuerto en La Aurora / Reducto Este (42.0, y, 22.0)
+        self.helipad_center = np.array([42.0, self.get_terrain_y(42.0, 22.0), 22.0], dtype=np.float32)
+        base1 = np.array([40.0, self.get_terrain_y(40.0, 20.0) + 0.60, 20.0], dtype=np.float32)
+        base2 = np.array([44.0, self.get_terrain_y(44.0, 20.0) + 0.60, 20.0], dtype=np.float32)
+        base3 = np.array([42.0, self.get_terrain_y(42.0, 24.5) + 0.60, 24.5], dtype=np.float32)
         self.helicopters = [
             MonitoringHelicopter(
                 callsign="HELI-RESCATE-01 (Rescate Aéreo)",
                 base_pos=base1.copy(),
                 pos=base1.copy(),
-                orbit_center=np.array([-11.0, 0.0, 8.0], dtype=np.float32),
-                orbit_radius=13.0,
+                orbit_center=np.array([-18.0, 0.0, 26.0], dtype=np.float32),
+                orbit_radius=14.0,
                 orbit_angle=0.5,
-                cruise_altitude=12.5,
+                cruise_altitude=13.5,
                 active=False,
-                state="EN_BASE (POST-SISMO)",
+                state="EN BASE — LISTO POST-SISMO",
                 rotor_angle=0.0,
             ),
             MonitoringHelicopter(
                 callsign="HELI-BOMBEROS-02 (Búsqueda y Fuego)",
                 base_pos=base2.copy(),
                 pos=base2.copy(),
-                orbit_center=np.array([12.0, 0.0, 6.0], dtype=np.float32),
+                orbit_center=np.array([38.0, 0.0, -6.0], dtype=np.float32),
                 orbit_radius=16.0,
                 orbit_angle=2.4,
-                cruise_altitude=14.5,
+                cruise_altitude=15.0,
                 active=False,
-                state="EN_BASE (POST-SISMO)",
+                state="EN BASE — LISTO POST-SISMO",
                 rotor_angle=0.0,
             ),
             MonitoringHelicopter(
                 callsign="HELI-FAP-03 (Monitoreo Aéreo)",
                 base_pos=base3.copy(),
                 pos=base3.copy(),
-                orbit_center=np.array([-8.0, 0.0, -14.0], dtype=np.float32),
+                orbit_center=np.array([-14.0, 0.0, -38.0], dtype=np.float32),
                 orbit_radius=18.0,
                 orbit_angle=4.1,
-                cruise_altitude=16.0,
+                cruise_altitude=16.5,
                 active=False,
-                state="EN_BASE (POST-SISMO)",
+                state="EN BASE — LISTO POST-SISMO",
                 rotor_angle=0.0,
             ),
         ]
@@ -651,8 +657,12 @@ class EducationalSeismicSimulation:
         self.end_reason = reason
         if self.audio is not None and hasattr(self.audio, "stop_quake_rumble"):
             self.audio.stop_quake_rumble()
+        if self.audio is not None and hasattr(self.audio, "stop_heli_rotor"):
+            self.audio.stop_heli_rotor()
         if self.audio is not None and hasattr(self.audio, "stop_all_unit_sirens"):
             self.audio.stop_all_unit_sirens()
+        if self.audio is not None and hasattr(self.audio, "stop_heli_rotor"):
+            self.audio.stop_heli_rotor()
         self._play_audio("resolved" if victory else "error_buzz")
         self.status_banner = f"{title}: {reason}"
 
@@ -698,27 +708,34 @@ class EducationalSeismicSimulation:
         if self.phase != self.PHASE_POST:
             self._play_audio("ui_click")
             self.status_banner = (
-                "Protocolo aéreo: los helicópteros despegarán desde la base al finalizar el sismo (Post-Sismo)."
+                "Protocolo aéreo: los helicópteros esperan orden [V] al finalizar el sismo (Post-Sismo)."
             )
             return
 
+        target_inc = self.selected_incident if self.selected_incident is not None else (self.incidents[0] if self.incidents else None)
         self.tsunami_alert_active = True
-        self._play_audio("tsunami_alert")
+        if self.audio is not None and hasattr(self.audio, "start_heli_rotor"):
+            self.audio.start_heli_rotor()
+
         if not self.heli_alert_active:
             self.heli_alert_active = True
             self.score += 100
-            for h in self.helicopters:
+            for idx_h, h in enumerate(self.helicopters):
                 h.active = True
                 h.state = "DESPEGANDO"
-            self.status_banner = (
-                "DESPEGUE POST-SISMO (+100 pts): Helicópteros elevándose desde la Base Aérea hacia Miraflores."
-            )
-        else:
-            if self.selected_incident is not None:
-                self.helicopters[0].orbit_center = np.array(
-                    [self.selected_incident.pos[0], 0.0, self.selected_incident.pos[2]], dtype=np.float32
+                if idx_h == 0:
+                    h.target_incident = target_inc
+            if target_inc is not None:
+                self.status_banner = (
+                    f"ORDEN AÉREA (+100 pts): {self.helicopters[0].callsign} despegando para confirmar '{target_inc.title}'."
                 )
-                self.status_banner = f"ALERTA REDIRIGIDA: {self.helicopters[0].callsign} verificando {self.selected_incident.title}."
+            else:
+                self.status_banner = "ORDEN AÉREA (+100 pts): Helicópteros despegando desde Helipuerto Este."
+        else:
+            self.helicopters[0].target_incident = target_inc
+            if target_inc is not None:
+                self.helicopters[0].state = "EN_RUTA"
+                self.status_banner = f"CONFIRMACIÓN AÉREA: {self.helicopters[0].callsign} volando hacia '{target_inc.title}'."
             else:
                 self.status_banner = "ALERTA AÉREA ACTIVA: Helicópteros patrullando Miraflores."
 
@@ -781,12 +798,12 @@ class EducationalSeismicSimulation:
             return
         self.incidents_spawned = True
 
-        # 4 emergencias reales dispersas por todo Miraflores + 3 rumores falsos distantes (55s–70s)
+        # 4 emergencias reales + 3 rumores falsos en los 4 extremos de Miraflores (lejos de Parque Kennedy)
         spots = [
             (
                 "Derrumbe en el Malecón",
-                "Malecón Sur / Bajada Armendáriz",
-                np.array([-13.5, self.get_terrain_y(-13.5, 22.0), 22.0], dtype=np.float32),
+                "Malecón de la Reserva / Larcomar (Oeste-Sur)",
+                np.array([-18.0, self.get_terrain_y(-18.0, 26.0), 26.0], dtype=np.float32),
                 3,
                 "DERRUMBE_MALECON",
                 True,
@@ -796,8 +813,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Rumor: Tsunami en Óvalo Gutiérrez",
-                "Zona Norte / Óvalo Gutiérrez - Av. Santa Cruz",
-                np.array([-5.5, self.get_terrain_y(-5.5, -26.0), -26.0], dtype=np.float32),
+                "Extremo Norte / Óvalo Gutiérrez - Av. Santa Cruz",
+                np.array([-14.0, self.get_terrain_y(-14.0, -46.0), -46.0], dtype=np.float32),
                 3,
                 "FALSO_RUMOR",
                 False,  # FALSO RUMOR (1/3 testigo; dura 60s)
@@ -807,8 +824,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Derrumbe de Edificio Multifamiliar",
-                "Centro-Oeste / Av. Pardo - Cmdte. Espinar",
-                np.array([-7.5, self.get_terrain_y(-7.5, -2.5), -2.5], dtype=np.float32),
+                "Sector Suroeste / Malecón Cisneros - Faro",
+                np.array([-26.0, self.get_terrain_y(-26.0, -18.0), -18.0], dtype=np.float32),
                 2,
                 "DERRUMBE_EDIFICIO",
                 True,
@@ -818,8 +835,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Rumor: Caída de Puente Angamos",
-                "Zona Noreste / Av. Angamos Este - Vía Expresa",
-                np.array([18.5, self.get_terrain_y(18.5, -16.5), -16.5], dtype=np.float32),
+                "Extremo Noreste / Av. Angamos Este - Vía Expresa",
+                np.array([38.0, self.get_terrain_y(38.0, -38.0), -38.0], dtype=np.float32),
                 1,
                 "FALSO_RUMOR",
                 False,  # FALSO RUMOR (1/3 testigo; dura 68s)
@@ -829,8 +846,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Explosión de Gas en Avenida",
-                "Zona Sureste / Av. Benavides - Av. Reducto",
-                np.array([22.0, self.get_terrain_y(22.0, 11.5), 11.5], dtype=np.float32),
+                "Extremo Sureste / Av. Benavides - Reducto Sur",
+                np.array([44.0, self.get_terrain_y(44.0, 36.0), 36.0], dtype=np.float32),
                 1,
                 "EXPLOSION_GAS",
                 True,
@@ -840,8 +857,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Incendio en Subestación Eléctrica",
-                "Extremo Este / Av. Rep. de Panamá - Aurora",
-                np.array([38.0, self.get_terrain_y(38.0, -6.0), -6.0], dtype=np.float32),
+                "Sector Este / Av. Rep. de Panamá - La Aurora",
+                np.array([48.0, self.get_terrain_y(48.0, -6.0), -6.0], dtype=np.float32),
                 1,
                 "EXPLOSION_GAS",
                 True,
@@ -851,8 +868,8 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Rumor: Deslizamiento en Quebrada",
-                "Extremo Sur / Quebrada Armendáriz",
-                np.array([6.0, self.get_terrain_y(6.0, 42.0), 42.0], dtype=np.float32),
+                "Extremo Sur / Bajada Armendáriz - Quebrada",
+                np.array([-6.0, self.get_terrain_y(-6.0, 48.0), 48.0], dtype=np.float32),
                 3,
                 "FALSO_RUMOR",
                 False,  # FALSO RUMOR (2/3 testigos; dura 64s)
@@ -1020,46 +1037,67 @@ class EducationalSeismicSimulation:
             if not h.active:
                 h.rotor_angle = 0.0
                 h.pos = h.base_pos.copy()
-                h.state = "EN_BASE (POST-SISMO)"
+                h.state = "EN BASE — LISTO POST-SISMO"
                 continue
 
             h.rotor_angle = (h.rotor_angle + dt * 32.0) % math.tau
             h.orbit_angle = (h.orbit_angle + dt * 0.48) % math.tau
 
-            # Despegue vertical suave desde la base antes de desplazarse a patrullar
+            # Despegue vertical suave desde la base antes de desplazarse
             if h.state == "DESPEGANDO":
                 h.pos[0] = h.base_pos[0]
                 h.pos[2] = h.base_pos[2]
-                h.pos[1] = min(h.cruise_altitude, float(h.pos[1]) + 4.5 * dt)
+                h.pos[1] = min(h.cruise_altitude, float(h.pos[1]) + 5.0 * dt)
                 if h.pos[1] >= h.cruise_altitude - 0.12:
                     h.pos[1] = h.cruise_altitude
                     h.state = "EN_RUTA"
                 continue
 
-            if idx_h == 0 and self.selected_incident is not None:
-                inc_p = self.selected_incident.pos
-                desired = np.array([
-                    inc_p[0] + math.cos(h.orbit_angle) * 2.8,
-                    inc_p[1] + 7.2,
-                    inc_p[2] + math.sin(h.orbit_angle) * 2.8,
-                ], dtype=np.float32)
-                h.state = "RESCATE_AEREO"
+            t_inc = getattr(h, "target_incident", None)
+            if idx_h == 0 and t_inc is not None and t_inc in self.incidents:
+                desired = np.array([t_inc.pos[0], h.cruise_altitude, t_inc.pos[2]], dtype=np.float32)
+                h.state = "CONFIRMANDO"
+                diff = desired - h.pos
+                dist = float(np.linalg.norm(diff))
+                if dist > 3.0:
+                    step = min(dist, 18.0 * dt)
+                    h.pos += (diff / dist) * step
+                else:
+                    # Confirmación visual desde el aire al llegar sobre la zona
+                    if t_inc.is_real_emergency:
+                        t_inc.report_count = 3
+                        t_inc.tiger_formed = True
+                        t_inc.context_hint = self._build_context_hint(t_inc.disaster_kind, 3, True)
+                        self._play_audio("tiger_alert")
+                        self.status_banner = (
+                            f"CONFIRMACIÓN AÉREA (3/3 TIGRE): '{t_inc.title}' verificado desde el aire. ¡Despacha ayuda!"
+                        )
+                    else:
+                        self.incidents.remove(t_inc)
+                        self.score += 150
+                        self._play_audio("resolved")
+                        self.status_banner = (
+                            f"[RUMOR DESCARTADO DESDE EL AIRE] (+150 pts): '{t_inc.title}' era falsa alarma."
+                        )
+                        if self.selected_incident == t_inc:
+                            self.selected_incident = self.incidents[0] if self.incidents else None
+                    h.target_incident = None
+                    h.state = "PATRULLANDO"
             else:
                 desired = np.array([
                     h.orbit_center[0] + math.cos(h.orbit_angle) * h.orbit_radius,
                     h.cruise_altitude,
                     h.orbit_center[2] + math.sin(h.orbit_angle) * h.orbit_radius,
                 ], dtype=np.float32)
-            diff = desired - h.pos
-            dist = float(np.linalg.norm(diff))
-            if dist > 0.15:
-                fly_speed = 15.0 if h.state in ("EN_RUTA", "RESCATE_AEREO") else 8.0
-                step = min(dist, fly_speed * dt)
-                h.pos += (diff / dist) * step
-                if dist < 3.0 and h.state != "RESCATE_AEREO":
-                    h.state = "MONITOREANDO"
-            elif h.state != "RESCATE_AEREO":
-                h.state = "MONITOREANDO"
+                diff = desired - h.pos
+                dist = float(np.linalg.norm(diff))
+                if dist > 0.15:
+                    step = min(dist, 10.0 * dt)
+                    h.pos += (diff / dist) * step
+                    if dist < 3.0:
+                        h.state = "PATRULLANDO"
+                else:
+                    h.state = "PATRULLANDO"
 
         for ped in self.pedestrians:
             ped.walk_phase = (ped.walk_phase + dt * (10.5 if ped.evacuating else 5.2)) % math.tau
@@ -1235,10 +1273,9 @@ class EducationalSeismicSimulation:
                     self.audio.stop_quake_rumble()
 
                 self.phase_label = f"POST-SISMO — RESUELVE LAS {self.target_tigers_to_win} EMERGENCIAS CONFIRMADAS"
-                if not self.heli_alert_active:
-                    self.trigger_alert_and_helicopters()
-                else:
-                    self.status_banner = "Sismo finalizado. Termina de atender las emergencias confirmadas (3/3) para ganar."
+                self.status_banner = (
+                    "Post-Sismo: Pulsa [V] DESPEGAR HELI (CONFIRMAR) para enviar apoyo aéreo al reporte seleccionado."
+                )
 
         elif self.phase == self.PHASE_POST:
             self.tsunami_wave_radius = 0.0

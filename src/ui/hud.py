@@ -449,7 +449,7 @@ class EducationalHUD:
         heli_btn = pygame.Rect(evac_btn.right + 8, panel_y + 36, inner_w - 236, 28)
         heli_active = getattr(sim, "heli_alert_active", False)
         is_post = getattr(sim, "phase", "") == getattr(sim, "PHASE_POST", "POST_SISMO_TSUNAMI")
-        heli_lbl = "HELICÓPTEROS [V]" if heli_active else ("DESPEGAR HELIS [V]" if is_post else "HELIS EN BASE [V]")
+        heli_lbl = "[V] REDIRIGIR HELI" if heli_active else ("[V] DESPEGAR HELI (CONF.)" if is_post else "HELIS EN BASE [V]")
         self._draw_crisp_button(
             surf,
             heli_btn,
@@ -671,9 +671,10 @@ class EducationalHUD:
         # 1. Etiquetas de parques seguros y calles
         landmarks = [
             ("Parque Kennedy [ZONA SEGURA]", -0.8, 1.4, (110, 245, 165)),
-            ("Parque 7 de Junio [ZONA SEGURA]", 0.4, -1.2, (110, 245, 165)),
-            ("Parque del Amor — Malecón [ZONA SEGURA]", -13.5, 4.5, (110, 245, 165)),
-            ("Parque Raimondi — Malecón [ZONA SEGURA]", -12.2, -9.5, (110, 245, 165)),
+            ("Parque Reducto [ZONA SEGURA]", 18.0, 14.0, (110, 245, 165)),
+            ("Parque María Reiche [ZONA SEGURA]", -20.0, -16.0, (110, 245, 165)),
+            ("Parque Grau / Faro [ZONA SEGURA]", -24.0, -24.0, (110, 245, 165)),
+            ("Parque Clorinda Matto [ZONA SEGURA]", 32.0, -12.0, (110, 245, 165)),
             ("Av. José Larco", 2.2, 11.5, (175, 220, 255)),
             ("Av. Alfredo Benavides", 14.0, 5.2, (175, 220, 255)),
             ("Av. José Pardo", -7.5, -1.5, (175, 220, 255)),
