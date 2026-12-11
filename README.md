@@ -1,13 +1,39 @@
-# MIRAFLORES 911 — Simulador Educativo Sísmico 3D
+# MIRAFLORES 911 — Simulador Educativo Sísmico 3D (PC05 - Computación Gráfica)
 
-## Ejecución
-```bash
-pip install -r requirements.txt
-python main.py
-```
+Simulador interactivo en 3D desarrollado con **Python, PyOpenGL y Pygame** que modela la propagación de ondas sísmicas ($8.0\text{ M}_\text{w}$) desde un epicentro marino hacia la costa y distrito de Miraflores (Lima, Perú), integrando topografía DEM real, visualización de respuesta estructural mediante shaders GLSL, sismograma en tiempo real y gestión de emergencias 911.
 
-## Ubicación de archivos de mapa y malla 3D
-- Coloca `miraflores_3d_mesh.npz` en `assets/meshes/`
-- Coloca `miraflores_gis.json` y `miraflores_map.json` en `assets/maps/`
-- Coloca `lima_satellite.jpg` y `lima_satellite_meta.json` en `assets/textures/`
-- Coloca `Lima_dem2.tif` en `data/raw/` si deseas regenerar la malla con `python tools/generar_malla_gis_lima.py`
+---
+
+## Capturas de Pantalla
+
+> *(Espacio reservado para las vistas del simulador en `docs/`)*
+> - **Vista Nocturna Iluminada y Propagación de Ondas (Ruido / P / S)**
+> - **Sismograma Tiempo-Historia y Estación Acelerográfica IGP (Malecón)**
+> - **Despacho de Unidades 911, Evacuación a Parques y Rescate Aéreo**
+
+---
+
+## Arquitectura del Proyecto
+
+```text
+earthquake/
+├── main.py                       # Punto de entrada principal
+├── config.py                     # Gestión centralizada de rutas y constantes globales
+├── requirements.txt              # Dependencias del entorno Python
+├── docs/                         # Capturas de pantalla y documentación visual
+├── src/
+│   ├── core/
+│   │   └── simulation.py         # Motor físico, propagación de ondas P/S, agentes y emergencias
+│   ├── graphics/
+│   │   ├── renderer.py           # Pipeline OpenGL 3.3 Core (instancing, iluminación, cámaras)
+│   │   └── shaders.py            # Vertex/Fragment shaders GLSL (flexión estructural y ondas)
+│   ├── ui/
+│   │   └── hud.py                # HUD táctico 2D y sismograma tiempo-historia en tiempo real
+│   └── audio/
+│       └── audio_engine.py       # Síntesis procedural de alertas SASPe y retumbo sísmico
+├── assets/
+│   ├── meshes/                   # Malla 3D georreferenciada de Miraflores (.npz)
+│   ├── maps/                     # Capas vectoriales y GIS (.json)
+│   └── textures/                 # Ortofoto satelital y metadatos de georreferenciación
+└── tools/
+    └── generar_malla_gis_lima.py # Pipeline offline de reconstrucción de malla desde DEM (.tif)
