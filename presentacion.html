@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sustentación Game Jam: Miraflores 911 — Simulador Sísmico 3D</title>
+  <!-- KaTeX para renderizar ecuaciones matemáticas limpias -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+
+  <style>
+    :root {
+      --bg-dark: #030712;
+      --card-bg: rgba(11, 20, 38, 0.90);
+      --cyan: #38bdf8;
+      --red-alert: #ef4444;
+      --green-safe: #22c55e;
+      --amber: #f59e0b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #0f1e3a 0%, #02050c 100%);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Barra Superior con Cronómetro Global (8:00 min = 480s) */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 32px;
+      background: rgba(3, 7, 18, 0.94);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+      z-index: 10;
+    }
+
+    .course-tag {
+      font-size: 0.85rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .timer-display {
+      font-family: 'Consolas', monospace;
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: var(--green-safe);
+    }
+
+    .phase-badge {
+      font-size: 0.78rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .btn-mini {
+      background: transparent;
+      border: 1px solid var(--text-muted);
+      color: var(--text-main);
+      padding: 3px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .btn-mini:hover { border-color: var(--amber); color: var(--amber); }
+
+    /* Contenedor de Diapositivas */
+    main {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 48px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1140px;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .slide.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-header {
+      margin-bottom: 22px;
+    }
+
+    .slide-step {
+      font-size: 0.85rem;
+      color: var(--cyan);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      font-size: 2.45rem;
+      line-height: 1.15;
+      margin-top: 6px;
+      background: linear-gradient(90deg, #ffffff, var(--amber));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 {
+      font-size: 1.95rem;
+      color: #fff;
+      margin-top: 4px;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* Grids y Tarjetas */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .card h3 {
+      color: var(--amber);
+      font-size: 1.12rem;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p, .card li {
+      color: #cbd5e1;
+      font-size: 0.96rem;
+      line-height: 1.55;
+    }
+
+    .card ul { padding-left: 18px; }
+    .card li { margin-bottom: 6px; }
+
+    .math-box {
+      background: rgba(2, 6, 23, 0.92);
+      border-left: 3px solid var(--cyan);
+      padding: 11px 15px;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-size: 0.92rem;
+      overflow-x: auto;
+    }
+
+    code {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.88rem;
+    }
+
+    /* Diagrama de flujo visual */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .pipe-node {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--cyan);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .pipe-arrow {
+      color: var(--amber);
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+
+    /* Panel de Demo en Vivo */
+    .demo-panel {
+      text-align: center;
+      padding: 32px;
+      border: 2px solid var(--amber);
+      background: radial-gradient(circle at center, rgba(245, 158, 11, 0.10), rgba(11, 20, 38, 0.94));
+      border-radius: 20px;
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.16);
+    }
+
+    .cmd-pill {
+      display: inline-block;
+      background: #020617;
+      border: 1px solid var(--cyan);
+      color: var(--green-safe);
+      font-family: 'Consolas', monospace;
+      font-size: 1.15rem;
+      padding: 12px 24px;
+      border-radius: 10px;
+      margin: 14px 0;
+      cursor: pointer;
+    }
+    .cmd-pill:hover { background: rgba(56, 189, 248, 0.12); }
+
+    .btn-launch {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 14px 32px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #05080f;
+      background: linear-gradient(90deg, var(--amber), #f97316);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
+      transition: transform 0.2s;
+    }
+    .btn-launch:hover { transform: scale(1.04); }
+
+    .game-countdown {
+      font-family: 'Consolas', monospace;
+      font-size: 2.8rem;
+      font-weight: bold;
+      color: var(--cyan);
+      margin: 10px 0;
+    }
+
+    /* Footer de Navegación y Notas de Orador */
+    footer {
+      padding: 14px 32px;
+      background: rgba(3, 7, 18, 0.96);
+      border-top: 1px solid rgba(245, 158, 11, 0.22);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .speaker-note {
+      font-size: 0.88rem;
+      color: var(--amber);
+      max-width: 72%;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-nav {
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      padding: 8px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-nav:hover { background: var(--amber); color: #000; }
+  </style>
+</head>
+<body>
+
+  <!-- ENCABEZADO CON CRONÓMETRO GLOBAL (8:00 MIN = 480s) -->
+  <header>
+    <div class="course-tag">🚨 Computación Gráfica • Game Jam PC05 — Miraflores 911</div>
+    <div class="timer-box">
+      <span class="phase-badge" id="phaseLabel">Bloque 1: Arquitectura y Física (4:00)</span>
+      <span class="timer-display" id="globalTimer">08:00</span>
+      <button class="btn-mini" id="toggleTimerBtn" onclick="toggleGlobalTimer()">Iniciar</button>
+      <button class="btn-mini" onclick="resetGlobalTimer()">Reiniciar</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- SLIDE 1: PORTADA Y ARQUITECTURA (0:00 - 1:15) -->
+    <section class="slide active" data-phase="Bloque 1: Arquitectura y Física (4:00)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 1 / 6 • Concepto y Arquitectura Modular</span>
+        <h1>Miraflores 911: Simulador Sísmico 8.0 Mw</h1>
+        <p class="subtitle">Gestión de emergencias bajo el proverbio <b>"Tres personas hacen un tigre"</b> en <b>PyOpenGL 3.3 Core</b> + <b>Pygame</b></p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Terreno GIS Real de Miraflores</h3>
+          <p>Malla topográfica 3D de la Costa Verde, acantilados, parques seguros y <b>edificios extruidos reales</b> con ortofoto satelital integrada.</p>
+        </div>
+        <div class="card">
+          <h3>2. Física de Ondas Sísmicas</h3>
+          <p>Simulación temporal de <b>Ruido Sísmico</b>, llegada de <b>Onda P</b> (alerta temprana IGP) y fase destructiva de <b>Onda S</b> (60 segundos).</p>
+        </div>
+        <div class="card">
+          <h3>3. Mecánica Central 911</h3>
+          <p>Filtrado de llamadas en tiempo real: descartar rumores <code>1/3</code> con <code>[X]</code> y confirmar emergencias reales <code>3/3</code> con <code>[C]</code>.</p>
+        </div>
+      </div>
+
+      <div class="pipeline">
+        <div class="pipe-node"><b>Malla GIS + Edificios</b><br><small>src/graphics/renderer.py</small></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b>Motor Sísmico & IA</b><br><small>src/core/simulation.py</small></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b>Shaders GLSL 3.3</b><br><small>src/graphics/shaders.py</small></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b>HUD & Audio Procedural</b><br><small>src/ui + src/audio</small></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: MODELO FÍSICO DE ONDAS P, S Y SISMOGRAMA (1:15 - 2:20) -->
+    <section class="slide" data-phase="Bloque 1: Arquitectura y Física (4:00)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 2 / 6 • Modelado Geofísico en Tiempo Real</span>
+        <h2>Propagación de Ondas Sísmicas y Sismograma IGP</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Diferencia de Arribo ($t_S - t_P$)</h3>
+          <p>Las ondas primarias ($V_P \approx 6.2\text{ km/s}$) arriban antes que las ondas de corte destructivas ($V_S \approx 3.5\text{ km/s}$):</p>
+          <div class="math-box">
+            $$\Delta t_{S-P} = d_{\text{epicentro}} \left(\frac{1}{V_S} - \frac{1}{V_P}\right)$$
+          </div>
+          <p>En la Estación IGP Malecón, este intervalo permite activar la <b>evacuación preventiva hacia parques seguros</b> (<code>[E]</code>) antes del remesón.</p>
+        </div>
+
+        <div class="card">
+          <h3>Aceleración del Suelo y Respuesta Estructural</h3>
+          <p>La envolvente sísmica modula tanto la vibración de cámara como el desplazamiento lateral de los edificios según su altura $h$:</p>
+          <div class="math-box">
+            $$\mathbf{x}_{\text{sway}}(y, t) = A(t) \cdot \left(\frac{y}{h_{\max}}\right)^{1.35} \sin(\omega_n t + \phi)$$
+          </div>
+          <ul>
+            <li><b>Ruido (Amarillo):</b> Microtremores previos.</li>
+            <li><b>Onda P (Naranja):</b> Compresión vertical rápida.</li>
+            <li><b>Onda S (Rojo):</b> Cizallamiento horizontal de alta amplitud.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SHADERS ARQUITECTÓNICOS Y PROYECCIÓN 3D (2:20 - 3:15) -->
+    <section class="slide" data-phase="Bloque 1: Arquitectura y Física (4:00)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 3 / 6 • Computación Gráfica y Shaders GLSL</span>
+        <h2>Shaders Arquitectónicos y Proyección 3D → 2D</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Fachadas Procedurales en <code>FRAGMENT_SHADER_CITY</code></h3>
+          <p>En paredes verticales ($|n_y| < 0.75$), el shader reemplaza la textura estirada por vidrio arquitectónico y ventanas iluminadas por piso:</p>
+          <div class="math-box">
+            $$I_{\text{win}}(p, c) = \operatorname{hash}(p, c) \cdot \left(\mathbf{L}_{\text{amb}} + \mathbf{L}_{\text{emisiva}}\right) \cdot \text{AO}(y)$$
+          </div>
+          <ul>
+            <li><b>Doble Vista (<code>[M]</code>):</b> Modo Táctico diurno de alta claridad y Modo Nocturno con luces urbanas y cornisas neón en torres del Malecón.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Proyección de Marcadores Tácticos en Pantalla</h3>
+          <p>Las coordenadas 3D de incidentes, helicópteros y bases se proyectan al espacio de pantalla DPI-aware mediante:</p>
+          <div class="math-box">
+            $$\mathbf{p}_{\text{clip}} = \mathbf{P} \cdot \mathbf{V} \cdot \begin{bmatrix} x & y & z & 1 \end{bmatrix}^T, \quad x_{\text{px}} = \frac{x_{\text{ndc}} + 1}{2} W$$
+          </div>
+          <ul>
+            <li><b>Cámara Orbital Suavizada:</b> Interpolación exponencial ($1 - e^{-12\Delta t}$) para paneo, rotación y zoom amplio sobre todo el distrito.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: MECÁNICAS GAME JAM Y AUDIO PROCEDURAL (3:15 - 4:00) -->
+    <section class="slide" data-phase="Bloque 1: Arquitectura y Física (4:00)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 4 / 6 • Diseño de Juego y Síntesis de Audio</span>
+        <h2>Filtrado "Tres Personas Hacen un Tigre" y Audio</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Reglas de Verificación y Despacho (4:00 min)</h3>
+          <p>Inspirado en el proverbio <i>三人成虎</i> (la repetición convierte un rumor en realidad):</p>
+          <ul>
+            <li>🔍 <b>Filtrado (<code>[C]</code> / <code>[X]</code>):</b> Evalúa testigos distintos. Despachar a un rumor <code>1/3</code> resta <code>-30%</code> de credibilidad.</li>
+            <li>🚒 <b>Unidades Especializadas:</b> <code>[1]</code> Bomberos (Gas/Incendio), <code>[2]</code> SAMU (Derrumbe), <code>[3]</code> Serenazgo (Malecón).</li>
+            <li>🚁 <b>Helicópteros Post-Sismo (<code>[V]</code>):</b> Permanecen en base durante el sismo y despegan bajo orden en Post-Sismo para confirmar reportes desde el aire.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Motor de Audio Procedural (<code>NumPy</code> + <code>Pygame</code>)</h3>
+          <p>Toda la acústica se sintetiza matemáticamente en tiempo real sin archivos externos pesados:</p>
+          <div class="math-box">
+            $$s(t) = A(t)\sin\left(2\pi \int_0^t f(\tau)\,d\tau\right)$$
+          </div>
+          <ul>
+            <li><b>Sirenas en Ruta:</b> Barrido continuo (Bomberos), Yelp (SAMU) y Bitonal (Serenazgo) activos durante todo el trayecto de rescate.</li>
+            <li><b>Rotor de Helicóptero:</b> Modulación rítmica de palas a $11.5\text{ Hz}$ + turbina al despegar.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: DEMO EN VIVO INTERACTIVA (4:00 - 7:30) -->
+    <section class="slide" data-phase="Bloque 2: Demo Interactiva en Vivo (3:30)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 5 / 6 • Demostración Práctica en Vivo</span>
+        <h2>Simulacro en Vivo: Central 911 Miraflores</h2>
+      </div>
+
+      <div class="demo-panel">
+        <p style="font-size: 1.12rem; color: #e2e8f0;">
+          Ejecuta el simulador local y permite que el participante resuelva las emergencias confirmadas <b>3/3</b>:
+        </p>
+
+        <div class="cmd-pill" onclick="copyCommand()" title="Haz clic para copiar comando">
+          python main.py
+        </div>
+        <div id="copyFeedback" style="font-size: 0.85rem; color: var(--amber); height: 18px;"></div>
+
+        <div class="game-countdown" id="demoTimer">03:30</div>
+
+        <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
+          <button class="btn-launch" onclick="startDemoCountdown()">
+            🚨 Iniciar Cronómetro de Demo (3:30)
+          </button>
+          <button class="btn-nav" style="margin-top: 12px; padding: 14px 24px;" onclick="resetDemoCountdown()">
+            Reiniciar Cronómetro Demo
+          </button>
+        </div>
+
+        <p style="margin-top: 16px; font-size: 0.92rem; color: var(--text-muted);">
+          Controles rápidos: <code>[ESPACIO]</code> Iniciar • <code>[C]</code> Corroborar • <code>[X]</code> Descartar Rumor • <code>[1/2/3]</code> Despachar • <code>[E]</code> Evacuar • <code>[V]</code> Heli Post-Sismo • <code>[M]</code> Vista
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: CONCLUSIONES (7:30 - 8:00) -->
+    <section class="slide" data-phase="Bloque 3: Conclusiones (0:30)"
+      data-note="">
+      <div class="slide-header">
+        <span class="slide-step">Diapositiva 6 / 6 • Síntesis Final (30 Segundos)</span>
+        <h2>Conclusiones del Proyecto</h2>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Visualización GIS y Shaders</h3>
+          <p>La combinación de topografía real de Miraflores con shaders arquitectónicos procedurales logra una ciudad 3D expresiva, fluida a 60 FPS y escalable a cualquier resolución.</p>
+        </div>
+        <div class="card">
+          <h3>2. Simulación Educativa Realista</h3>
+          <p>Integrar el sismograma IGP (Ruido, Onda P y Onda S) con protocolos de evacuación y verificación de fuentes enseña toma de decisiones críticas bajo presión.</p>
+        </div>
+        <div class="card">
+          <h3>3. Narrativa y Jugabilidad</h3>
+          <p>La metáfora <i>"Tres personas hacen un tigre"</i> conecta directamente el pensamiento crítico frente a la desinformación con la coordinación de unidades de rescate.</p>
+        </div>
+      </div>
+
+      <div style="text-align: center; margin-top: 28px; color: var(--amber); font-size: 1.25rem; font-weight: 700;">
+        ¡Muchas gracias! • Miraflores 911 — Computación Gráfica UNI
+      </div>
+    </section>
+  </main>
+
+  <!-- PIE CON GUION DEL ORADOR Y CONTROLES -->
+  <footer>
+    <div class="speaker-note" id="speakerNote">
+      
+    </div>
+    <div class="nav-controls">
+      <span id="slideCounter" style="color: var(--text-muted); font-size: 0.9rem;">1 / 6</span>
+      <button class="btn-nav" onclick="changeSlide(-1)">← Anterior</button>
+      <button class="btn-nav" onclick="changeSlide(1)">Siguiente →</button>
+    </div>
+  </footer>
+
+  <script>
+    // Navegación de diapositivas
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const speakerNote = document.getElementById('speakerNote');
+    const slideCounter = document.getElementById('slideCounter');
+    const phaseLabel = document.getElementById('phaseLabel');
+
+    function showSlide(index) {
+      if (index < 0) index = 0;
+      if (index >= slides.length) index = slides.length - 1;
+      currentSlide = index;
+
+      slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+      speakerNote.textContent = slides[currentSlide].dataset.note;
+      phaseLabel.textContent = slides[currentSlide].dataset.phase;
+      slideCounter.textContent = `${currentSlide + 1} / ${slides.length}`;
+    }
+
+    function changeSlide(dir) {
+      showSlide(currentSlide + dir);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+      if (e.key === 'ArrowLeft') changeSlide(-1);
+    });
+
+    function copyCommand() {
+      navigator.clipboard?.writeText('python main.py');
+      const fb = document.getElementById('copyFeedback');
+      fb.textContent = '✓ Comando "python main.py" copiado al portapapeles';
+      setTimeout(() => { fb.textContent = ''; }, 2500);
+    }
+
+    // Cronómetro Global de 8:00 min (480 segundos)
+    const TOTAL_EXPO_SECONDS = 480;
+    let globalSeconds = TOTAL_EXPO_SECONDS;
+    let globalInterval = null;
+    const globalTimerEl = document.getElementById('globalTimer');
+    const toggleTimerBtn = document.getElementById('toggleTimerBtn');
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function toggleGlobalTimer() {
+      if (globalInterval) {
+        clearInterval(globalInterval);
+        globalInterval = null;
+        toggleTimerBtn.textContent = 'Reanudar';
+      } else {
+        toggleTimerBtn.textContent = 'Pausar';
+        globalInterval = setInterval(() => {
+          if (globalSeconds > 0) {
+            globalSeconds--;
+            globalTimerEl.textContent = formatTime(globalSeconds);
+            if (globalSeconds <= 30) globalTimerEl.style.color = '#ef4444';
+            else if (globalSeconds <= 240) globalTimerEl.style.color = '#f59e0b';
+          } else {
+            clearInterval(globalInterval);
+          }
+        }, 1000);
+      }
+    }
+
+    function resetGlobalTimer() {
+      clearInterval(globalInterval);
+      globalInterval = null;
+      globalSeconds = TOTAL_EXPO_SECONDS;
+      globalTimerEl.textContent = '08:00';
+      globalTimerEl.style.color = '#22c55e';
+      toggleTimerBtn.textContent = 'Iniciar';
+    }
+
+    // Cronómetro específico de 3:30 min (210 segundos) para la Demo en Vivo
+    const TOTAL_DEMO_SECONDS = 210;
+    let demoSeconds = TOTAL_DEMO_SECONDS;
+    let demoInterval = null;
+    const demoTimerEl = document.getElementById('demoTimer');
+
+    function startDemoCountdown() {
+      if (demoInterval) return;
+      demoInterval = setInterval(() => {
+        if (demoSeconds > 0) {
+          demoSeconds--;
+          demoTimerEl.textContent = formatTime(demoSeconds);
+          if (demoSeconds <= 20) demoTimerEl.style.color = '#ef4444';
+        } else {
+          clearInterval(demoInterval);
+          demoTimerEl.textContent = '00:00 (¡Tiempo!)';
+        }
+      }, 1000);
+    }
+
+    function resetDemoCountdown() {
+      clearInterval(demoInterval);
+      demoInterval = null;
+      demoSeconds = TOTAL_DEMO_SECONDS;
+      demoTimerEl.textContent = '03:30';
+      demoTimerEl.style.color = '#38bdf8';
+    }
+  </script>
+</body>
+</html>

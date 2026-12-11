@@ -142,17 +142,15 @@ void main() {
     if (uHasSatTex == 1 && insideSat && vType < 2.5) {
         vec3 satSample = texture(uSatTex, satUV).rgb;
         if (vType < 0.5) {
-            baseCol = isNight ? mix(vec3(0.07, 0.10, 0.16), satSample * 0.48, 0.72) : satSample;
+            baseCol = isNight ? mix(vec3(0.05, 0.08, 0.13), satSample * 0.40, 0.65) : satSample;
         } else if (vType < 1.5) {
-            baseCol = isNight ? mix(vec3(0.06, 0.16, 0.12), satSample * 0.52, 0.65) : mix(satSample, baseCol, 0.35);
+            baseCol = isNight ? mix(vec3(0.05, 0.13, 0.10), satSample * 0.44, 0.60) : mix(satSample, baseCol, 0.35);
+        } else if (abs(norm.y) < 0.75) {
+            // Paredes verticales de edificios GIS: sin textura satelital estirada
+            baseCol = isNight ? vec3(0.04, 0.06, 0.10) : vec3(0.18, 0.24, 0.32);
         } else {
-            // Separar masa arquitectónica de la ortofoto del suelo con tonos modernos limpios
-            float bldgId = hash21(floor(vFragPos.xz * 0.25));
-            vec3 palConcrete = vec3(0.72, 0.75, 0.80);
-            vec3 palGlass = vec3(0.32, 0.48, 0.65);
-            vec3 palStone = vec3(0.78, 0.74, 0.68);
-            vec3 archCol = (bldgId < 0.38) ? palConcrete : ((bldgId < 0.72) ? palGlass : palStone);
-            baseCol = isNight ? archCol * 0.48 : archCol;
+            // Azoteas de edificios GIS
+            baseCol = isNight ? vec3(0.05, 0.07, 0.11) : vec3(0.24, 0.28, 0.34);
         }
     }
 
@@ -186,40 +184,53 @@ void main() {
         float aoBase = mix(0.62, 1.0, smoothstep(0.0, 1.4, max(0.0, vFragPos.y - 0.1)));
         lit = mix(lit, threePt, isNight ? 0.55 : 0.88) * aoBase;
 
-        // Cornisas / bordes de techo iluminados y azotea definida
+        // Azoteas oscuras con borde perimetral iluminado y cornisa neón en torres altas
         if (roofMask > 0.1) {
-            lit *= mix(1.0, 0.84, roofMask);
-            float edgeDist = min(abs(fract(vFragPos.x * 0.35) - 0.5), abs(fract(vFragPos.z * 0.35) - 0.5));
+            lit *= mix(1.0, 0.78, roofMask);
+            float edgeDist = min(abs(fract(vFragPos.x * 0.40) - 0.5), abs(fract(vFragPos.z * 0.40) - 0.5));
             float cornice = smoothstep(0.42, 0.49, edgeDist);
-            lit += vec3(0.14, 0.16, 0.20) * cornice * roofMask;
+            lit += vec3(0.18, 0.22, 0.28) * cornice * roofMask;
+            if (vFragPos.y > 4.0 && cornice > 0.2) {
+                float bId = hash21(floor(vFragPos.xz * 0.25));
+                vec3 neonCol = (bId > 0.5) ? vec3(0.15, 0.55, 1.0) : vec3(1.0, 0.20, 0.15);
+                lit += neonCol * (isNight ? 0.95 : 0.40) * cornice * roofMask;
+            }
         }
 
-        // Fachadas con ventanas horizontales / muros cortina con reflejo celeste
-        if (wallMask > 0.1 && vFragPos.y > 0.35) {
-            float uCoord = (abs(norm.x) > abs(norm.z)) ? vFragPos.z : vFragPos.x;
-            vec2 winGrid = vec2(uCoord * 2.8, vFragPos.y * 3.4);
-            vec2 cell = floor(winGrid);
-            vec2 f = fract(winGrid);
-            float frame = step(0.10, f.x) * step(f.x, 0.90) * step(0.24, f.y) * step(f.y, 0.82);
-            float rnd = hash21(cell + floor(vFragPos.xz * 0.25));
+        // Cuadrícula densa de pisos y ventanas en todas las paredes verticales de la malla GIS
+        if (wallMask > 0.1) {
+            float floorCoord = vFragPos.y * 5.5;
+            float colCoord = (vFragPos.x + vFragPos.z) * 4.5;
+            float floorId = floor(floorCoord);
+            float colId = floor(colCoord);
+            float fy = fract(floorCoord);
+            float fx = fract(colCoord);
+            float frame = step(0.24, fy) * step(0.20, fx);
+            float bldgHash = hash21(floor(vFragPos.xz * 0.25));
+            float rnd = hash21(vec2(floorId, colId) + bldgHash * 17.0);
 
             if (frame > 0.5) {
                 float fresnel = pow(1.0 - max(dot(norm, viewDir), 0.0), 3.0);
                 vec3 halfDirG = normalize(lightDir + viewDir);
                 float specG = pow(max(dot(norm, halfDirG), 0.0), 48.0);
-                vec3 glassSky = isNight ? vec3(0.08, 0.14, 0.26) : vec3(0.28, 0.52, 0.78);
-                vec3 glassCol = mix(glassSky, vec3(0.75, 0.90, 1.0), fresnel * 0.65);
-                glassCol += vec3(0.95, 0.97, 1.0) * specG * (isNight ? 0.35 : 0.80);
-                lit = mix(lit, glassCol, wallMask * 0.75);
+                vec3 glassSky = isNight ? vec3(0.05, 0.08, 0.14) : vec3(0.22, 0.36, 0.52);
+                vec3 glassCol = mix(glassSky, vec3(0.65, 0.82, 1.0), fresnel * 0.55);
+                glassCol += vec3(0.95, 0.97, 1.0) * specG * (isNight ? 0.25 : 0.65);
+                lit = mix(lit, glassCol, wallMask * 0.78);
 
-                float flicker = (vLocalWaveAmp > 0.45 && rnd > 0.86) ? (0.4 + 0.6 * step(0.0, sin(uTime * 24.0 + rnd * 40.0))) : 1.0;
-                if (rnd > 0.44) {
-                    vec3 winCol = (rnd > 0.78) ? vec3(0.88, 0.94, 1.0) : vec3(1.0, 0.82, 0.44);
-                    float glowStrength = isNight ? 0.72 : 0.12;
-                    lit += winCol * (glowStrength * wallMask * flicker);
+                vec2 centerDist = abs(vec2(fx, fy) - vec2(0.60, 0.62)) * 2.0;
+                float innerGlow = clamp(1.15 - length(centerDist) * 0.60, 0.25, 1.0);
+                float flicker = (vLocalWaveAmp > 0.45 && rnd > 0.86) ? (0.35 + 0.65 * step(0.0, sin(uTime * 24.0 + rnd * 40.0))) : 1.0;
+                if (rnd > 0.50) {
+                    vec3 winCol = (rnd > 0.84)
+                        ? vec3(0.35, 0.85, 1.0)
+                        : ((rnd > 0.67) ? vec3(0.85, 0.93, 1.0) : vec3(1.0, 0.82, 0.48));
+                    float glowStrength = isNight ? 0.95 : 0.24;
+                    lit += winCol * (glowStrength * innerGlow * wallMask * flicker);
                 }
             } else {
-                lit *= 0.84;
+                // Losas oscuras entre pisos y marcos verticales
+                lit *= 0.65;
             }
         }
     }
