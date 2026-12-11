@@ -7,9 +7,12 @@ import sys
 
 if sys.platform == "win32":
     try:
-        ctypes.windll.user32.SetProcessDPIAware()
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
-        pass
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 
 from src.graphics.renderer import MirafloresRendererApp
 

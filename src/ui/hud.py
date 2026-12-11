@@ -3,27 +3,79 @@ import pygame
 
 
 class EducationalHUD:
+    """HUD táctico y educativo de alta legibilidad para Central 911 Miraflores."""
+
+    BG_DARK = (8, 12, 20, 252)
+    BG_DARK_RGB = (8, 12, 20)
+    SHADOW_RGB = (2, 4, 8)
+
     def __init__(self, width: int, height: int) -> None:
-        self.width = width
-        self.height = height
+        self.width = max(1, int(width))
+        self.height = max(1, int(height))
         self.is_fullscreen = False
         self.panel_hidden = False
+        self.inc_scroll = 0
+        self._hud_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         self._init_fonts()
         self.buttons = []
 
     def _init_fonts(self) -> None:
         pygame.font.init()
-        self.font_title = pygame.font.SysFont("Segoe UI", 17, bold=True)
-        self.font_panel_hdr = pygame.font.SysFont("Segoe UI", 15, bold=True)
-        self.font_sub = pygame.font.SysFont("Segoe UI", 13, bold=True)
-        self.font_body = pygame.font.SysFont("Segoe UI", 13)
-        self.font_small = pygame.font.SysFont("Segoe UI", 13)
-        self.font_micro = pygame.font.SysFont("Segoe UI", 12)
-        self.font_tag = pygame.font.SysFont("Segoe UI", 12, bold=True)
+        font_family = "Segoe UI"
+        self.font_title = pygame.font.SysFont(font_family, 20, bold=True)
+        self.font_panel_hdr = pygame.font.SysFont(font_family, 17, bold=True)
+        self.font_sub = pygame.font.SysFont(font_family, 15, bold=True)
+        self.font_body = pygame.font.SysFont(font_family, 14, bold=True)
+        self.font_small = pygame.font.SysFont(font_family, 14, bold=False)
+        self.font_micro = pygame.font.SysFont(font_family, 13, bold=True)
+        self.font_tag = pygame.font.SysFont(font_family, 13, bold=True)
 
     def resize(self, width: int, height: int) -> None:
-        self.width = max(800, width)
-        self.height = max(500, height)
+        new_w = max(1, int(width))
+        new_h = max(1, int(height))
+        if new_w != self.width or new_h != self.height or self._hud_surface.get_size() != (new_w, new_h):
+            self.width = new_w
+            self.height = new_h
+            self._hud_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+
+    def _draw_text(
+        self,
+        surf: pygame.Surface,
+        font: pygame.font.Font,
+        text: str,
+        color: tuple,
+        pos: tuple,
+        shadow: bool = False,
+        max_width: int = 0,
+    ) -> pygame.Surface:
+        render_text = text
+        if max_width > 0 and font.size(render_text)[0] > max_width:
+            while len(render_text) > 4 and font.size(render_text + "...")[0] > max_width:
+                render_text = render_text[:-1]
+            render_text = render_text.rstrip() + "..."
+        if shadow:
+            sh = font.render(render_text, True, self.SHADOW_RGB)
+            surf.blit(sh, (pos[0] + 1, pos[1] + 1))
+        ts = font.render(render_text, True, color)
+        surf.blit(ts, pos)
+        return ts
+
+    @staticmethod
+    def _draw_star_icon(surf: pygame.Surface, cx: int, cy: int, r: int, color: tuple) -> None:
+        """Dibuja una estrella vectorial de 5 puntas sin depender de glifos del sistema."""
+        import math
+        pts = []
+        for i in range(10):
+            ang = -math.pi / 2 + i * (math.pi / 5)
+            rad = r if i % 2 == 0 else r * 0.44
+            pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+        pygame.draw.polygon(surf, color, pts)
+
+    @staticmethod
+    def _draw_padlock_icon(surf: pygame.Surface, x: int, y: int, color: tuple) -> None:
+        """Dibuja un candado vectorial nítido (sin depender de glifos emoji del sistema)."""
+        pygame.draw.arc(surf, color, pygame.Rect(x + 2, y, 8, 8), 0.0, 3.1416, 2)
+        pygame.draw.rect(surf, color, pygame.Rect(x, y + 5, 12, 8), border_radius=2)
 
     def _project_to_screen(self, pos_3d: np.ndarray, view: np.ndarray, proj: np.ndarray):
         p = np.array([pos_3d[0], pos_3d[1], pos_3d[2], 1.0], dtype=np.float32)
@@ -48,14 +100,14 @@ class EducationalHUD:
         surf: pygame.Surface,
         text: str,
         ground_pt: tuple,
-        bg_color=(12, 18, 28, 238),
+        bg_color=(8, 12, 20, 252),
         border_color=(90, 175, 235),
-        text_color=(245, 250, 255),
+        text_color=(248, 252, 255),
     ) -> None:
         txt_surf = self.font_tag.render(text, True, text_color)
         tw, th = txt_surf.get_size()
         pin_h = 10
-        rect = pygame.Rect(ground_pt[0] - tw // 2 - 7, ground_pt[1] - th - 6 - pin_h, tw + 14, th + 6)
+        rect = pygame.Rect(ground_pt[0] - tw // 2 - 8, ground_pt[1] - th - 6 - pin_h, tw + 16, th + 6)
         if rect.right < 0 or rect.left > self.width or rect.bottom < 0 or rect.top > self.height:
             return
         pygame.draw.line(surf, border_color, (ground_pt[0], ground_pt[1]), (ground_pt[0], rect.bottom), 2)
@@ -64,7 +116,7 @@ class EducationalHUD:
         pill = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
         pygame.draw.rect(pill, bg_color, pill.get_rect(), border_radius=5)
         pygame.draw.rect(pill, border_color, pill.get_rect(), width=1, border_radius=5)
-        pill.blit(txt_surf, (7, 3))
+        pill.blit(txt_surf, (8, 3))
         surf.blit(pill, rect.topleft)
 
     def _draw_pill_label(
@@ -72,20 +124,21 @@ class EducationalHUD:
         surf: pygame.Surface,
         text: str,
         pos: tuple,
-        bg_color=(12, 18, 28, 238),
+        bg_color=(8, 12, 20, 252),
         border_color=(90, 175, 235),
-        text_color=(245, 250, 255),
+        text_color=(248, 252, 255),
     ) -> None:
         txt_surf = self.font_tag.render(text, True, text_color)
         tw, th = txt_surf.get_size()
-        px, py = pos[0] - tw // 2 - 8, pos[1] - th // 2 - 4
-        rect = pygame.Rect(px, py, tw + 16, th + 8)
+        px, py = pos[0] - tw // 2 - 9, pos[1] - th // 2 - 4
+        rect = pygame.Rect(px, py, tw + 18, th + 8)
         if rect.right < 0 or rect.left > self.width or rect.bottom < 0 or rect.top > self.height:
             return
         pill = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
         pygame.draw.rect(pill, bg_color, pill.get_rect(), border_radius=6)
         pygame.draw.rect(pill, border_color, pill.get_rect(), width=2, border_radius=6)
-        pill.blit(txt_surf, (8, 4))
+        pill.blit(self.font_tag.render(text, True, self.SHADOW_RGB), (10, 5))
+        pill.blit(txt_surf, (9, 4))
         surf.blit(pill, rect.topleft)
 
     def _draw_crisp_button(
@@ -98,56 +151,87 @@ class EducationalHUD:
         text_rgb: tuple = (255, 255, 255),
         font=None,
         align_left: bool = False,
+        border_width: int = 2,
+        right_tag: str = "",
+        right_tag_color: tuple = (255, 235, 130),
+        locked: bool = False,
+        starred: bool = False,
     ) -> None:
         if font is None:
-            font = self.font_sub
-        pygame.draw.rect(surf, (*fill_rgb, 250), rect, border_radius=7)
-        pygame.draw.rect(surf, (*border_rgb, 255), rect, width=2, border_radius=7)
+            font = self.font_body
+        pygame.draw.rect(surf, (*fill_rgb, 252), rect, border_radius=7)
+        pygame.draw.rect(surf, (*border_rgb, 255), rect, width=border_width, border_radius=7)
+
         ts = font.render(text, True, text_rgb)
+        sh = font.render(text, True, self.SHADOW_RGB)
         if align_left:
-            surf.blit(ts, (rect.x + 12, rect.centery - ts.get_height() // 2))
+            tx = rect.x + 11
+            ty = rect.centery - ts.get_height() // 2
         else:
-            surf.blit(ts, (rect.centerx - ts.get_width() // 2, rect.centery - ts.get_height() // 2))
+            tx = rect.centerx - ts.get_width() // 2
+            ty = rect.centery - ts.get_height() // 2
+        surf.blit(sh, (tx + 1, ty + 1))
+        surf.blit(ts, (tx, ty))
+
+        if right_tag:
+            rt = self.font_micro.render(right_tag, True, right_tag_color)
+            rsh = self.font_micro.render(right_tag, True, self.SHADOW_RGB)
+            rx = rect.right - rt.get_width() - 10
+            ry = rect.centery - rt.get_height() // 2
+            if locked:
+                self._draw_padlock_icon(surf, rx - 16, rect.centery - 6, right_tag_color)
+            elif starred:
+                self._draw_star_icon(surf, rx - 10, rect.centery, 6, right_tag_color)
+            surf.blit(rsh, (rx + 1, ry + 1))
+            surf.blit(rt, (rx, ry))
 
     def _draw_seismogram_panel(self, surf: pygame.Surface, sim) -> None:
-        """Dibuja el registro tiempo-historia (sismograma educativo) con código de colores por tipo de onda."""
-        box_w = 430
-        box_h = 162
+        box_w = 454
+        box_h = 172
         box_x = self.width - box_w - 14
-        box_y = self.height - box_h - 72
+        box_y = self.height - box_h - 76
         rect = pygame.Rect(box_x, box_y, box_w, box_h)
 
         bg = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
-        pygame.draw.rect(bg, (10, 15, 24, 246), bg.get_rect(), border_radius=10)
-        pygame.draw.rect(bg, (85, 165, 235, 230), bg.get_rect(), width=2, border_radius=10)
+        pygame.draw.rect(bg, self.BG_DARK, bg.get_rect(), border_radius=10)
+        pygame.draw.rect(bg, (85, 165, 235, 235), bg.get_rect(), width=2, border_radius=10)
         surf.blit(bg, rect.topleft)
 
-        # Cabecera del sismograma
-        hdr = self.font_sub.render("SISMOGRAMA TIEMPO-HISTORIA (ACELERACIÓN g)", True, (240, 248, 255))
-        surf.blit(hdr, (box_x + 12, box_y + 8))
+        self._draw_text(
+            surf,
+            self.font_sub,
+            "SISMOGRAMA TIEMPO-HISTORIA (ACELERACIÓN g)",
+            (242, 248, 255),
+            (box_x + 12, box_y + 8),
+            shadow=True,
+        )
 
         stage = getattr(sim, "active_wave_stage", 0)
         stage_colors = {
-            0: (145, 210, 175),
-            1: (255, 225, 50),   # Amarillo: Ruido
-            2: (255, 145, 35),   # Naranja: Onda P
-            3: (255, 65, 65),    # Rojo: Onda S
-            4: (75, 195, 255),   # Celeste: Post-sismo
+            0: (145, 215, 180),
+            1: (255, 225, 60),
+            2: (255, 150, 45),
+            3: (255, 75, 75),
+            4: (85, 200, 255),
         }
-        st_col = stage_colors.get(stage, (220, 230, 240))
-        st_lbl = self.font_micro.render(getattr(sim, "active_wave_name", "CALMA"), True, st_col)
-        surf.blit(st_lbl, (box_x + 12, box_y + 26))
+        st_col = stage_colors.get(stage, (225, 235, 245))
+        self._draw_text(
+            surf,
+            self.font_micro,
+            getattr(sim, "active_wave_name", "CALMA"),
+            st_col,
+            (box_x + 12, box_y + 29),
+            max_width=box_w - 24,
+        )
 
-        # Área gráfica de la señal
-        plot_rect = pygame.Rect(box_x + 12, box_y + 45, box_w - 24, 84)
-        pygame.draw.rect(surf, (16, 24, 38, 255), plot_rect, border_radius=6)
-        pygame.draw.rect(surf, (55, 85, 125, 255), plot_rect, width=1, border_radius=6)
+        plot_rect = pygame.Rect(box_x + 12, box_y + 50, box_w - 24, 88)
+        pygame.draw.rect(surf, (12, 18, 30, 255), plot_rect, border_radius=6)
+        pygame.draw.rect(surf, (60, 95, 140, 255), plot_rect, width=1, border_radius=6)
 
         mid_y = plot_rect.centery
-        # Líneas de referencia (0g y umbrales P / S)
-        pygame.draw.line(surf, (60, 80, 105), (plot_rect.left + 2, mid_y), (plot_rect.right - 2, mid_y), 1)
-        pygame.draw.line(surf, (80, 65, 45), (plot_rect.left + 2, mid_y - 14), (plot_rect.right - 2, mid_y - 14), 1)
-        pygame.draw.line(surf, (80, 65, 45), (plot_rect.left + 2, mid_y + 14), (plot_rect.right - 2, mid_y + 14), 1)
+        pygame.draw.line(surf, (60, 82, 110), (plot_rect.left + 2, mid_y), (plot_rect.right - 2, mid_y), 1)
+        pygame.draw.line(surf, (80, 65, 45), (plot_rect.left + 2, mid_y - 15), (plot_rect.right - 2, mid_y - 15), 1)
+        pygame.draw.line(surf, (80, 65, 45), (plot_rect.left + 2, mid_y + 15), (plot_rect.right - 2, mid_y + 15), 1)
 
         hist = list(getattr(sim, "seismogram_history", []))
         if len(hist) >= 2:
@@ -163,12 +247,11 @@ class EducationalHUD:
                 seg_col = stage_colors.get(st1, (140, 220, 180))
                 pygame.draw.line(surf, seg_col, (x0, y0), (x1, y1), 2)
 
-        # Leyenda educativa inferior
-        leg_y = box_y + 135
+        leg_y = box_y + 144
         legends = [
-            ("■ Ruido (Amarillo)", (255, 225, 50), box_x + 12),
-            ("■ Onda P: Leve (Naranja)", (255, 145, 35), box_x + 136),
-            ("■ Onda S: Fuerte (Rojo)", (255, 70, 70), box_x + 286),
+            ("■ Ruido (Amarillo)", (255, 225, 60), box_x + 12),
+            ("■ Onda P (Naranja)", (255, 150, 45), box_x + 162),
+            ("■ Onda S (Rojo)", (255, 75, 75), box_x + 312),
         ]
         for ltxt, lcol, lx in legends:
             surf.blit(self.font_micro.render(ltxt, True, lcol), (lx, leg_y))
@@ -176,12 +259,18 @@ class EducationalHUD:
     def handle_click(self, pos: tuple, sim):
         for rect, action in self.buttons:
             if rect.collidepoint(pos):
-                if hasattr(sim, "_play_audio") and action not in ("ALERT_HELI", "EVAC_PARKS") and not action.startswith("DISPATCH_"):
+                if hasattr(sim, "_play_audio") and action not in (
+                    "ALERT_HELI",
+                    "EVAC_PARKS",
+                    "VERIFY_INC",
+                    "DISCARD_INC",
+                ) and not action.startswith("DISPATCH_"):
                     sim._play_audio("ui_click")
                 if action == "START":
                     sim.start_simulation()
                     return True
                 elif action == "RESET":
+                    self.inc_scroll = 0
                     sim.reset(skip_intro=False)
                     return True
                 elif action == "ALERT_HELI":
@@ -190,13 +279,25 @@ class EducationalHUD:
                 elif action == "EVAC_PARKS":
                     sim.order_evacuation_to_parks()
                     return True
+                elif action == "VERIFY_INC":
+                    if hasattr(sim, "verify_selected_incident"):
+                        sim.verify_selected_incident()
+                    return True
+                elif action == "DISCARD_INC":
+                    if hasattr(sim, "discard_selected_incident"):
+                        sim.discard_selected_incident()
+                    return True
+                elif action == "SCROLL_UP":
+                    self.inc_scroll = max(0, self.inc_scroll - 1)
+                    return True
+                elif action == "SCROLL_DOWN":
+                    self.inc_scroll += 1
+                    return True
                 elif action == "TOGGLE_PANEL":
                     self.panel_hidden = not self.panel_hidden
                     return True
                 elif action == "TOGGLE_FULLSCREEN":
                     return "TOGGLE_FULLSCREEN"
-                elif action in ("CAL_LEFT", "CAL_RIGHT", "CAL_UP", "CAL_DOWN"):
-                    return action
                 elif action.startswith("DISPATCH_"):
                     unit_type = int(action.split("_")[1])
                     sim.dispatch_unit(unit_type)
@@ -205,14 +306,346 @@ class EducationalHUD:
                     idx = int(action.split("_")[2])
                     if 0 <= idx < len(sim.incidents):
                         sim.selected_incident = sim.incidents[idx]
+                        if idx < self.inc_scroll:
+                            self.inc_scroll = idx
+                        elif idx >= self.inc_scroll + 3:
+                            self.inc_scroll = max(0, idx - 2)
                     return True
         return False
 
+    def _draw_incident_card(self, surf: pygame.Surface, rect: pygame.Rect, idx: int, inc, is_sel: bool) -> None:
+        rep = getattr(inc, "report_count", 3)
+        confirmed = rep >= 3
+        exposed = getattr(inc, "rumor_exposed", False)
+
+        if is_sel:
+            c_bg = (42, 16, 22, 252) if confirmed else ((46, 32, 14, 252) if rep == 2 else (24, 30, 44, 252))
+            c_bd = (255, 225, 75)
+        else:
+            c_bg = (28, 12, 16, 252) if confirmed else (8, 12, 20, 252)
+            c_bd = (235, 72, 72) if confirmed else ((235, 145, 50) if rep == 2 else (130, 145, 165))
+
+        pygame.draw.rect(surf, c_bg, rect, border_radius=8)
+        pygame.draw.rect(surf, c_bd, rect, width=2 if is_sel else 1, border_radius=8)
+
+        # Badge grande y diferenciado según 1/3, 2/3, 3/3
+        if confirmed:
+            badge_txt = "3/3 TESTIGOS • ¡TIGRE CONFIRMADO!"
+            badge_bg = (195, 28, 34)
+            badge_bd = (255, 140, 130)
+            badge_fg = (255, 255, 255)
+            sub_txt = "EMERGENCIA REAL — ENVIAR AYUDA"
+            sub_col = (255, 175, 165)
+        elif rep == 2:
+            badge_txt = "2/3 TESTIGOS • EN VERIFICACIÓN"
+            badge_bg = (178, 86, 16)
+            badge_bd = (255, 175, 75)
+            badge_fg = (255, 248, 235)
+            sub_txt = "Sin más testigos — Pulsa [X] para descartar" if exposed else "Falta 1 testigo para confirmar"
+            sub_col = (255, 215, 115) if exposed else (255, 192, 120)
+        else:
+            badge_txt = "1/3 TESTIGO • POSIBLE RUMOR"
+            badge_bg = (98, 76, 30)
+            badge_bd = (220, 178, 72)
+            badge_fg = (255, 242, 200)
+            sub_txt = "Sin más testigos — Pulsa [X] para descartar" if exposed else "Faltan 2 testigos — NO despachar aún"
+            sub_col = (255, 220, 120)
+
+        if inc.assigned_unit is not None:
+            sub_txt = "UNIDAD DESPACHADA EN CAMINO"
+            sub_col = (130, 255, 175)
+
+        badge_w = self.font_micro.size(badge_txt)[0] + 14
+        badge_rect = pygame.Rect(rect.x + 8, rect.y + 6, badge_w, 20)
+        pygame.draw.rect(surf, badge_bg, badge_rect, border_radius=5)
+        pygame.draw.rect(surf, badge_bd, badge_rect, width=1, border_radius=5)
+        self._draw_text(surf, self.font_micro, badge_txt, badge_fg, (badge_rect.x + 7, badge_rect.y + 1), shadow=True)
+
+        timer_txt = f"{int(max(0, inc.timer))}s"
+        tw = self.font_body.size(timer_txt)[0]
+        timer_col = (255, 130, 120) if inc.timer <= 20 else (210, 228, 248)
+        self._draw_text(surf, self.font_body, timer_txt, timer_col, (rect.right - tw - 10, rect.y + 6), shadow=True)
+
+        title_line = f"#{idx + 1} {inc.title}"
+        self._draw_text(
+            surf,
+            self.font_body,
+            title_line,
+            (250, 252, 255),
+            (rect.x + 10, rect.y + 28),
+            shadow=True,
+            max_width=rect.width - 20,
+        )
+        self._draw_text(
+            surf,
+            self.font_small,
+            sub_txt,
+            sub_col,
+            (rect.x + 10, rect.y + 48),
+            max_width=rect.width - 20,
+        )
+
+    def _draw_left_panel(self, surf: pygame.Surface, sim) -> None:
+        panel_x = 14
+        panel_y = 60
+        panel_w = 430
+        panel_h = max(480, self.height - 130)
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
+
+        p_surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
+        pygame.draw.rect(p_surf, self.BG_DARK, p_surf.get_rect(), border_radius=10)
+        pygame.draw.rect(p_surf, (85, 165, 235, 235), p_surf.get_rect(), width=2, border_radius=10)
+        surf.blit(p_surf, panel_rect.topleft)
+
+        # Cabecera principal
+        hdr_band = pygame.Rect(panel_x + 2, panel_y + 2, panel_w - 4, 34)
+        pygame.draw.rect(surf, (18, 34, 58, 255), hdr_band, border_top_left_radius=8, border_top_right_radius=8)
+        self._draw_text(
+            surf,
+            self.font_panel_hdr,
+            "CENTRAL 911 — 3 PERSONAS HACEN UN TIGRE",
+            (140, 222, 255),
+            (panel_x + 12, panel_y + 7),
+            shadow=True,
+            max_width=panel_w - 24,
+        )
+
+        # Fila rápida: Evacuación + Helicópteros (sin botones Ortofoto I/J/K/L)
+        inner_x = panel_x + 12
+        inner_w = panel_w - 24  # 406px
+        evac_btn = pygame.Rect(inner_x, panel_y + 42, 228, 30)
+        evac_on = getattr(sim, "evacuation_order_active", False)
+        self._draw_crisp_button(
+            surf,
+            evac_btn,
+            "EVACUACIÓN ACTIVA [E]" if evac_on else "EVACUAR A PARQUES [E]",
+            (22, 138, 76) if evac_on else (188, 108, 16),
+            (165, 255, 200) if evac_on else (255, 212, 120),
+            font=self.font_micro,
+        )
+        self.buttons.append((evac_btn, "EVAC_PARKS"))
+
+        heli_btn = pygame.Rect(evac_btn.right + 8, panel_y + 42, inner_w - 236, 30)
+        heli_active = getattr(sim, "heli_alert_active", False)
+        self._draw_crisp_button(
+            surf,
+            heli_btn,
+            "HELICÓPTEROS [V]" if heli_active else "ACTIVAR HELIS [V]",
+            (20, 120, 165) if heli_active else (158, 64, 28),
+            (155, 235, 255) if heli_active else (255, 185, 145),
+            font=self.font_micro,
+        )
+        self.buttons.append((heli_btn, "ALERT_HELI"))
+
+        # Reservar espacio inferior fijo para PASO 2 y PASO 3 -> cero superposición
+        step3_h = 138  # 20 hdr + 3*36 btns + 10
+        step2_h = 144  # 20 hdr + 76 detail + 6 + 36 btns + 6
+        panel_bottom = panel_y + panel_h - 8
+        step3_y = panel_bottom - step3_h
+        step2_y = step3_y - step2_h - 6
+
+        # PASO 1 — BANDEJA DE REPORTES ENTRANTES
+        step1_hdr_y = panel_y + 78
+        self._draw_text(
+            surf,
+            self.font_micro,
+            "PASO 1 — BANDEJA DE REPORTES (Clic)",
+            (135, 225, 255),
+            (inner_x, step1_hdr_y),
+            shadow=True,
+            max_width=inner_w - 72,
+        )
+
+        cards_top = step1_hdr_y + 22
+        avail_cards_h = max(72, step2_y - cards_top - 6)
+        card_h = 72
+        card_gap = 6
+        max_visible = max(1, (avail_cards_h + card_gap) // (card_h + card_gap))
+
+        total_inc = len(sim.incidents)
+        max_scroll = max(0, total_inc - max_visible)
+        self.inc_scroll = max(0, min(self.inc_scroll, max_scroll))
+
+        if total_inc > max_visible:
+            up_btn = pygame.Rect(panel_rect.right - 66, step1_hdr_y - 2, 26, 20)
+            dn_btn = pygame.Rect(panel_rect.right - 36, step1_hdr_y - 2, 26, 20)
+            self._draw_crisp_button(surf, up_btn, "▲", (26, 46, 72), (120, 195, 255), font=self.font_micro, border_width=1)
+            self._draw_crisp_button(surf, dn_btn, "▼", (26, 46, 72), (120, 195, 255), font=self.font_micro, border_width=1)
+            self.buttons.append((up_btn, "SCROLL_UP"))
+            self.buttons.append((dn_btn, "SCROLL_DOWN"))
+
+        if not sim.incidents:
+            empty_box = pygame.Rect(inner_x, cards_top + 4, inner_w, 66)
+            pygame.draw.rect(surf, (14, 22, 34, 252), empty_box, border_radius=8)
+            pygame.draw.rect(surf, (75, 130, 185), empty_box, width=1, border_radius=8)
+            if sim.phase == sim.PHASE_NORMAL:
+                msg = f"Sin llamadas aún. Ruptura sísmica en {sim.pre_quake_countdown:0.1f}s..."
+            elif sim.phase == sim.PHASE_QUAKE:
+                msg = "Ondas sísmicas propagándose hacia el Malecón..."
+            else:
+                msg = "No hay reportes pendientes en este momento."
+            self._draw_text(surf, self.font_small, msg, (185, 235, 205), (empty_box.x + 12, empty_box.y + 22), max_width=inner_w - 24)
+        else:
+            visible_slice = list(enumerate(sim.incidents))[self.inc_scroll : self.inc_scroll + max_visible]
+            cy = cards_top
+            for idx, inc in visible_slice:
+                card = pygame.Rect(inner_x, cy, inner_w, card_h)
+                self._draw_incident_card(surf, card, idx, inc, inc == sim.selected_incident)
+                self.buttons.append((card, f"SELECT_INC_{idx}"))
+                cy += card_h + card_gap
+
+        # PASO 2 — FILTRAR REPORTE SELECCIONADO
+        self._draw_text(
+            surf,
+            self.font_micro,
+            "PASO 2 — FILTRAR REPORTE SELECCIONADO",
+            (255, 222, 125),
+            (inner_x, step2_y),
+            shadow=True,
+        )
+
+        sel = sim.selected_incident
+        detail_rect = pygame.Rect(inner_x, step2_y + 20, inner_w, 76)
+        if sel is None:
+            pygame.draw.rect(surf, self.BG_DARK, detail_rect, border_radius=8)
+            pygame.draw.rect(surf, (75, 105, 145), detail_rect, width=1, border_radius=8)
+            self._draw_text(
+                surf,
+                self.font_small,
+                "Selecciona un reporte en el Paso 1 para inspeccionar.",
+                (195, 215, 235),
+                (detail_rect.x + 12, detail_rect.y + 28),
+            )
+        else:
+            rep = getattr(sel, "report_count", 1)
+            confirmed = rep >= 3
+            det_bd = (245, 85, 80) if confirmed else ((255, 155, 55) if rep == 2 else (225, 180, 75))
+            pygame.draw.rect(surf, (12, 18, 28, 252), detail_rect, border_radius=8)
+            pygame.draw.rect(surf, det_bd, detail_rect, width=2, border_radius=8)
+
+            self._draw_text(
+                surf,
+                self.font_body,
+                sel.title,
+                (250, 252, 255),
+                (detail_rect.x + 10, detail_rect.y + 6),
+                shadow=True,
+                max_width=detail_rect.width - 20,
+            )
+            status_desc = (
+                "3/3 TIGRE CONFIRMADO" if confirmed else ("2/3 EN VERIFICACIÓN" if rep == 2 else "1/3 POSIBLE RUMOR")
+            )
+            st_col = (255, 130, 120) if confirmed else ((255, 180, 90) if rep == 2 else (255, 222, 115))
+            self._draw_text(
+                surf,
+                self.font_body,
+                f"{sel.zone}  |  {status_desc}",
+                st_col,
+                (detail_rect.x + 10, detail_rect.y + 27),
+                max_width=detail_rect.width - 20,
+            )
+            hint = getattr(sel, "context_hint", "") or "Inspeccionando llamadas de ciudadanos..."
+            self._draw_text(
+                surf,
+                self.font_small,
+                hint,
+                (215, 236, 255),
+                (detail_rect.x + 10, detail_rect.y + 49),
+                max_width=detail_rect.width - 20,
+            )
+
+        btn_y = detail_rect.bottom + 6
+        ver_btn = pygame.Rect(inner_x, btn_y, 214, 36)
+        dis_btn = pygame.Rect(ver_btn.right + 8, btn_y, inner_w - 222, 36)
+        self._draw_crisp_button(
+            surf,
+            ver_btn,
+            "[C] VERIFICAR / CORROBORAR",
+            (28, 92, 165),
+            (130, 208, 255),
+            font=self.font_micro,
+        )
+        self._draw_crisp_button(
+            surf,
+            dis_btn,
+            "[X] DESCARTAR RUMOR",
+            (158, 42, 46),
+            (255, 150, 145),
+            font=self.font_micro,
+        )
+        self.buttons.append((ver_btn, "VERIFY_INC"))
+        self.buttons.append((dis_btn, "DISCARD_INC"))
+
+        # PASO 3 — ENVIAR AYUDA (Solo cuando sea 3/3 TIGRE CONFIRMADO)
+        is_confirmed_sel = bool(sel is not None and getattr(sel, "report_count", 0) >= 3 and getattr(sel, "is_real_emergency", False))
+        if is_confirmed_sel:
+            step3_hdr = "PASO 3 — ENVIAR AYUDA (3/3 Confirmado — Despacha ahora)"
+            step3_col = (125, 255, 175)
+        else:
+            step3_hdr = "PASO 3 — ENVIAR AYUDA (Bloqueado: requiere 3/3 testigos)"
+            step3_col = (180, 192, 210)
+        self._draw_text(surf, self.font_micro, step3_hdr, step3_col, (inner_x, step3_y), shadow=True, max_width=inner_w)
+
+        dispatch_btns = [
+            ("[1] Bomberos (Incendio / Gas)", 1, (168, 42, 38), (245, 145, 140)),
+            ("[2] Ambulancia SAMU (Derrumbe)", 2, (28, 124, 86), (140, 235, 195)),
+            ("[3] Serenazgo / PNP (Malecón)", 3, (26, 88, 175), (140, 205, 255)),
+        ]
+        dy = step3_y + 20
+        for label, utype, col, bcol in dispatch_btns:
+            brect = pygame.Rect(inner_x, dy, inner_w, 34)
+            if not is_confirmed_sel:
+                self._draw_crisp_button(
+                    surf,
+                    brect,
+                    label,
+                    (28, 34, 44),
+                    (78, 88, 105),
+                    text_rgb=(140, 152, 170),
+                    font=self.font_body,
+                    align_left=True,
+                    border_width=1,
+                    right_tag="Requiere 3/3",
+                    right_tag_color=(185, 195, 210),
+                    locked=True,
+                )
+            elif sel.required_unit == utype:
+                self._draw_crisp_button(
+                    surf,
+                    brect,
+                    label,
+                    (22, 132, 68),
+                    (255, 218, 65),
+                    text_rgb=(255, 255, 255),
+                    font=self.font_body,
+                    align_left=True,
+                    border_width=3,
+                    right_tag="IDEAL",
+                    right_tag_color=(255, 232, 110),
+                    starred=True,
+                )
+            else:
+                self._draw_crisp_button(
+                    surf,
+                    brect,
+                    label,
+                    col,
+                    bcol,
+                    text_rgb=(238, 245, 255),
+                    font=self.font_body,
+                    align_left=True,
+                )
+            self.buttons.append((brect, f"DISPATCH_{utype}"))
+            dy += 38
+
     def draw(self, sim, view: np.ndarray, proj: np.ndarray, cam_dist: float) -> pygame.Surface:
-        surf = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        if self._hud_surface.get_size() != (self.width, self.height):
+            self._hud_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        surf = self._hud_surface
+        surf.fill((0, 0, 0, 0))
         self.buttons = []
 
-        # 1. Etiquetas de parques seguros y calles ancladas al suelo
+        # 1. Etiquetas de parques seguros y calles
         landmarks = [
             ("Parque Kennedy [ZONA SEGURA]", -0.8, 1.4, (110, 245, 165)),
             ("Parque 7 de Junio [ZONA SEGURA]", 0.4, -1.2, (110, 245, 165)),
@@ -236,7 +669,7 @@ class EducationalHUD:
                 if ground_sc is not None:
                     self._draw_grounded_label(surf, name, ground_sc, border_color=bcol)
 
-        # 1b. Etiqueta de la Estación Acelerográfica del IGP en el Malecón
+        # 1b. Estación IGP Malecón
         igp_pos = getattr(sim, "igp_station_pos", None)
         if igp_pos is not None:
             scr_igp = self._project_to_screen(igp_pos + np.array([0.0, 2.25, 0.0], dtype=np.float32), view, proj)
@@ -251,11 +684,11 @@ class EducationalHUD:
                     surf,
                     "ESTACIÓN IGP — MALECÓN",
                     scr_igp,
-                    bg_color=(12, 24, 38, 238),
+                    bg_color=self.BG_DARK,
                     border_color=b_col,
                 )
 
-        # 2. Etiquetas aéreas de helicópteros
+        # 2. Helicópteros
         for h in getattr(sim, "helicopters", []):
             if h.active:
                 hsc = self._project_to_screen(h.pos + np.array([0.0, 1.5, 0.0], dtype=np.float32), view, proj)
@@ -264,238 +697,241 @@ class EducationalHUD:
                         surf,
                         f"{h.callsign} [{h.state}]",
                         hsc,
-                        bg_color=(12, 28, 48, 242),
+                        bg_color=self.BG_DARK,
                         border_color=(95, 220, 255),
                     )
 
-        # 3. Marcadores de incidentes en pantalla
+        # 3. Marcadores de reportes en pantalla
         for idx, inc in enumerate(sim.incidents):
             sc = self._project_to_screen(inc.pos + np.array([0.0, 2.0, 0.0], dtype=np.float32), view, proj)
             if sc is not None:
                 is_sel = (inc == sim.selected_incident)
-                tag = f"#{idx+1} {inc.title}"
-                bcol = (255, 230, 70) if is_sel else (255, 95, 85)
-                self._draw_pill_label(surf, tag, sc, bg_color=(36, 12, 16, 242), border_color=bcol)
-                hit_rect = pygame.Rect(sc[0] - 80, sc[1] - 15, 160, 30)
+                rep = getattr(inc, "report_count", 3)
+                status_tag = "3/3 TIGRE CONFIRMADO" if rep >= 3 else f"{rep}/3 RUMOR"
+                tag = f"#{idx+1} [{status_tag}] {inc.title}"
+                bcol = (255, 230, 70) if is_sel else ((255, 85, 85) if rep >= 3 else (235, 165, 65))
+                bgc = (44, 12, 16, 252) if rep >= 3 else self.BG_DARK
+                self._draw_pill_label(surf, tag, sc, bg_color=bgc, border_color=bcol)
+                hit_rect = pygame.Rect(sc[0] - 105, sc[1] - 16, 210, 32)
                 self.buttons.append((hit_rect, f"SELECT_INC_{idx}"))
 
-        # 4. Barra superior de estado sísmico + botón permanente de Reiniciar Simulacro
-        top_bar = pygame.Rect(14, 12, self.width - 28, 46)
+        # 4. Barra superior de estado sísmico + KPIs + Botones
+        top_bar = pygame.Rect(14, 10, self.width - 28, 44)
         s_top = pygame.Surface((top_bar.width, top_bar.height), pygame.SRCALPHA)
-        pygame.draw.rect(s_top, (10, 15, 24, 248), s_top.get_rect(), border_radius=10)
-        pygame.draw.rect(s_top, (85, 165, 235, 230), s_top.get_rect(), width=2, border_radius=10)
+        pygame.draw.rect(s_top, self.BG_DARK, s_top.get_rect(), border_radius=10)
+        pygame.draw.rect(s_top, (85, 165, 235, 235), s_top.get_rect(), width=2, border_radius=10)
         surf.blit(s_top, top_bar.topleft)
 
-        phase_txt = getattr(sim, "phase_label", "MONITOREO")
-        mag_txt = f"SISMO LIMA 8.0 Mw | {phase_txt}"
-        surf.blit(self.font_title.render(mag_txt, True, (250, 252, 255)), (28, 23))
+        btn_fs = pygame.Rect(self.width - 162, 16, 138, 32)
+        btn_h = pygame.Rect(btn_fs.x - 122, 16, 114, 32)
+        btn_rst = pygame.Rect(btn_h.x - 134, 16, 126, 32)
 
-        score = getattr(sim, "score", 0)
-        rescued = getattr(sim, "rescued_count", 0)
-        alert_count = len(sim.incidents)
-        kpi_txt = f"Alertas: {alert_count}  |  Rescatados: {rescued}  |  Puntaje 911: {score}"
-        kpi_surf = self.font_sub.render(kpi_txt, True, (135, 245, 190))
-        surf.blit(kpi_surf, (self.width // 2 - kpi_surf.get_width() // 2 + 25, 26))
-
-        # Botón Reiniciar Simulacro [R] siempre visible
-        btn_rst = pygame.Rect(self.width - 405, 19, 132, 32)
-        self._draw_crisp_button(surf, btn_rst, "Reiniciar [R]", (165, 58, 48), (255, 165, 150), font=self.font_small)
+        self._draw_crisp_button(surf, btn_rst, "Reiniciar [R]", (165, 52, 46), (255, 165, 150), font=self.font_body)
         self.buttons.append((btn_rst, "RESET"))
 
-        btn_h = pygame.Rect(self.width - 267, 19, 114, 32)
         h_label = "Mostrar [H]" if self.panel_hidden else "Ocultar [H]"
-        self._draw_crisp_button(surf, btn_h, h_label, (28, 52, 82), (110, 190, 250), font=self.font_small)
+        self._draw_crisp_button(surf, btn_h, h_label, (24, 48, 78), (110, 190, 250), font=self.font_body)
         self.buttons.append((btn_h, "TOGGLE_PANEL"))
 
-        btn_fs = pygame.Rect(self.width - 147, 19, 122, 32)
         fs_label = "Ventana [F11]" if self.is_fullscreen else "Full Screen [F11]"
-        self._draw_crisp_button(surf, btn_fs, fs_label, (28, 52, 82), (110, 190, 250), font=self.font_small)
+        self._draw_crisp_button(surf, btn_fs, fs_label, (24, 48, 78), (110, 190, 250), font=self.font_body)
         self.buttons.append((btn_fs, "TOGGLE_FULLSCREEN"))
 
-        # Cronómetro oficial de duración del sismo desde la llegada de la Onda P (Naranja) a la Estación IGP
+        score = getattr(sim, "score", 0)
+        cred = getattr(sim, "credibility", 100)
+        res_t = getattr(sim, "resolved_tigers", 0)
+        tgt_t = getattr(sim, "target_tigers_to_win", 3)
+        rem_t = getattr(sim, "game_time_remaining", 240.0)
+        rem_m = int(rem_t // 60)
+        rem_s = int(rem_t % 60)
+        kpi_txt = f"Tigres 3/3: {res_t}/{tgt_t}  |  Cred: {cred}%  |  Pts: {score}  |  {rem_m:02d}:{rem_s:02d}"
+        kpi_col = (135, 248, 190) if cred >= 50 else (255, 125, 115)
+        kpi_w = self.font_sub.size(kpi_txt)[0]
+        kpi_x = btn_rst.x - kpi_w - 18
+        self._draw_text(surf, self.font_sub, kpi_txt, kpi_col, (kpi_x, 22), shadow=True)
+
+        brand_ts = self._draw_text(surf, self.font_title, "MIRAFLORES 911", (250, 252, 255), (26, 18), shadow=True)
+        phase_txt = getattr(sim, "phase_label", "MONITOREO")
+        phase_x = 26 + brand_ts.get_width() + 12
+        avail_phase_w = max(0, kpi_x - phase_x - 16)
+        if avail_phase_w > 60:
+            self._draw_text(
+                surf,
+                self.font_body,
+                f"|  {phase_txt}",
+                (170, 220, 255),
+                (phase_x, 22),
+                shadow=True,
+                max_width=avail_phase_w,
+            )
+
+        # Cronómetro sísmico desde Onda P en Estación IGP
         p_elapsed = getattr(sim, "seismic_p_elapsed", 0.0)
         p_warned = getattr(sim, "p_wave_warned", False)
-        timer_w = 278
-        timer_rect = pygame.Rect(self.width - timer_w - 14, 66, timer_w, 46)
+        timer_w = 326
+        timer_rect = pygame.Rect(self.width - timer_w - 14, 60, timer_w, 52)
         tsurf = pygame.Surface((timer_rect.width, timer_rect.height), pygame.SRCALPHA)
-        t_bg = (42, 16, 18, 248) if getattr(sim, "active_wave_stage", 0) == 3 else (12, 22, 36, 246)
+        t_bg = (40, 12, 16, 252) if getattr(sim, "active_wave_stage", 0) == 3 else self.BG_DARK
         t_bd = (255, 90, 85) if getattr(sim, "active_wave_stage", 0) == 3 else ((255, 165, 55) if p_warned else (90, 175, 235))
         pygame.draw.rect(tsurf, t_bg, tsurf.get_rect(), border_radius=9)
         pygame.draw.rect(tsurf, t_bd, tsurf.get_rect(), width=2, border_radius=9)
-        t_lbl = self.font_micro.render("DURACIÓN SISMO (DESDE ONDA P IGP):", True, (215, 232, 248))
         mins = int(p_elapsed // 60)
         secs = p_elapsed % 60.0
-        state_suffix = "EN CURSO" if (p_warned and getattr(sim, "phase", "") == getattr(sim, "PHASE_QUAKE", "")) else ("FINALIZADO" if p_warned else "ESPERANDO ONDA P")
-        t_val = self.font_panel_hdr.render(f"{mins:02d}:{secs:05.2f} / 01:00.00  [{state_suffix}]", True, t_bd)
-        tsurf.blit(t_lbl, (12, 5))
-        tsurf.blit(t_val, (12, 22))
+        state_suffix = "EN CURSO" if (p_warned and getattr(sim, "phase", "") == getattr(sim, "PHASE_QUAKE", "")) else ("FINALIZADO" if p_warned else "ESPERANDO")
+        self._draw_text(tsurf, self.font_micro, "DURACIÓN SISMO (DESDE ONDA P IGP):", (215, 232, 248), (12, 5))
+        self._draw_text(tsurf, self.font_panel_hdr, f"{mins:02d}:{secs:05.2f} / 01:00.00 [{state_suffix}]", t_bd, (12, 24), shadow=True)
         surf.blit(tsurf, timer_rect.topleft)
 
-        # Banner de Orden de Evacuación a Parques Seguros cuando está activo
+        # Banner de Orden de Evacuación (entre panel izquierdo y cronómetro derecho)
         if getattr(sim, "evacuation_order_active", False):
-            evac_w = min(690, self.width - 420)
-            evac_rect = pygame.Rect(self.width // 2 - evac_w // 2 + 165, 66, evac_w, 34)
+            left_bound = 456 if not self.panel_hidden else 14
+            right_bound = timer_rect.x - 12
+            evac_w = min(560, max(240, right_bound - left_bound))
+            evac_x = left_bound + max(0, (right_bound - left_bound - evac_w) // 2)
+            evac_rect = pygame.Rect(evac_x, 60, evac_w, 36)
             esurf = pygame.Surface((evac_rect.width, evac_rect.height), pygame.SRCALPHA)
-            pygame.draw.rect(esurf, (18, 125, 68, 248), esurf.get_rect(), border_radius=8)
+            pygame.draw.rect(esurf, (16, 118, 64, 252), esurf.get_rect(), border_radius=8)
             pygame.draw.rect(esurf, (150, 255, 190), esurf.get_rect(), width=2, border_radius=8)
-            etxt = self.font_sub.render("ORDEN OFICIAL: EVACUAR HACIA PARQUES SEGUROS (KENNEDY / 7 DE JUNIO / DEL AMOR / RAIMONDI)", True, (255, 255, 255))
-            esurf.blit(etxt, (evac_rect.width // 2 - etxt.get_width() // 2, 8))
+            etxt_str = "EVACUACIÓN ACTIVA: POBLACIÓN HACIA PARQUES SEGUROS"
+            tw_ev = self.font_sub.size(etxt_str)[0]
+            self._draw_text(
+                esurf,
+                self.font_sub,
+                etxt_str,
+                (255, 255, 255),
+                (max(10, (evac_rect.width - tw_ev) // 2), 8),
+                shadow=True,
+                max_width=evac_rect.width - 20,
+            )
             surf.blit(esurf, evac_rect.topleft)
 
-        # 5. Panel lateral de Central de Emergencias 911 — NÍTIDO Y DE ALTO CONTRASTE
+        # 5. Panel lateral de Central 911
         if not self.panel_hidden:
-            panel_w = 376
-            panel_h = 595
-            panel_rect = pygame.Rect(14, 66, panel_w, panel_h)
-            p_surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
-            pygame.draw.rect(p_surf, (10, 15, 24, 248), p_surf.get_rect(), border_radius=10)
-            pygame.draw.rect(p_surf, (85, 165, 235, 230), p_surf.get_rect(), width=2, border_radius=10)
-            surf.blit(p_surf, panel_rect.topleft)
+            self._draw_left_panel(surf, sim)
 
-            # Cabecera nítida de la Central 911
-            hdr_band = pygame.Rect(16, 68, panel_w - 4, 34)
-            pygame.draw.rect(surf, (20, 38, 62, 255), hdr_band, border_top_left_radius=8, border_top_right_radius=8)
-            surf.blit(self.font_panel_hdr.render("CENTRAL DE EMERGENCIAS 911", True, (135, 220, 255)), (28, 75))
-
-            # Botón 1: Ordenar Evacuación a Parques Seguros [E]
-            evac_btn = pygame.Rect(26, 110, panel_w - 24, 34)
-            evac_on = getattr(sim, "evacuation_order_active", False)
-            self._draw_crisp_button(
-                surf,
-                evac_btn,
-                "EVACUACIÓN A PARQUES ACTIVA [E]" if evac_on else "ORDENAR EVACUACIÓN A PARQUES [E]",
-                (26, 148, 82) if evac_on else (196, 114, 18),
-                (165, 255, 200) if evac_on else (255, 210, 120),
-                font=self.font_small,
-            )
-            self.buttons.append((evac_btn, "EVAC_PARKS"))
-
-            # Botón 2: Alertar y Activar Vuelo de Helicópteros [V]
-            heli_btn = pygame.Rect(26, 150, panel_w - 24, 34)
-            heli_active = getattr(sim, "heli_alert_active", False)
-            self._draw_crisp_button(
-                surf,
-                heli_btn,
-                "HELICÓPTEROS EN VUELO (REDIRIGIR) [V]" if heli_active else "ALERTAR Y ACTIVAR HELICÓPTEROS [V]",
-                (20, 124, 168) if heli_active else (198, 68, 28),
-                (155, 235, 255) if heli_active else (255, 185, 145),
-                font=self.font_small,
-            )
-            self.buttons.append((heli_btn, "ALERT_HELI"))
-
-            y_cursor = 192
-            for h in getattr(sim, "helicopters", []):
-                st_col = (130, 245, 185) if h.active else (232, 240, 248)
-                surf.blit(self.font_small.render(f"• {h.callsign}: {h.state}", True, st_col), (28, y_cursor))
-                y_cursor += 18
-
-            pygame.draw.line(surf, (55, 85, 125), (26, y_cursor + 3), (panel_w - 2, y_cursor + 3), 1)
-            y_cursor += 10
-            surf.blit(self.font_sub.render("ALERTAS ACTIVAS EN MIRAFLORES:", True, (255, 215, 115)), (26, y_cursor))
-            y_cursor += 22
-
-            unit_names = {1: "Bomberos", 2: "Ambulancia SAMU", 3: "Serenazgo / Policía"}
-            if not sim.incidents:
-                if sim.phase == sim.PHASE_NORMAL:
-                    msg = f"Sin emergencias aún. Ruptura en {sim.pre_quake_countdown:0.1f}s..."
-                elif sim.phase == sim.PHASE_QUAKE:
-                    msg = "Ondas propagándose desde el mar hacia la costa..."
-                else:
-                    msg = "No hay alertas pendientes en este momento."
-                surf.blit(self.font_small.render(msg, True, (185, 235, 200)), (28, y_cursor))
-                y_cursor += 26
-            else:
-                for idx, inc in enumerate(sim.incidents[:4]):
-                    is_sel = (inc == sim.selected_incident)
-                    card = pygame.Rect(26, y_cursor, panel_w - 24, 46)
-                    c_bg = (68, 36, 46, 252) if is_sel else (20, 30, 46, 248)
-                    c_bd = (255, 225, 85) if is_sel else (225, 92, 85)
-                    pygame.draw.rect(surf, c_bg, card, border_radius=7)
-                    pygame.draw.rect(surf, c_bd, card, width=2 if is_sel else 1, border_radius=7)
-
-                    title_line = f"#{idx+1} {inc.title} ({int(max(0, inc.timer))}s)"
-                    sub_line = f"Zona: {inc.zone} | Req: {unit_names.get(inc.required_unit, '911')}"
-                    if inc.assigned_unit is not None:
-                        sub_line += " [EN ATENCIÓN]"
-                    surf.blit(self.font_small.render(title_line, True, (255, 248, 248)), (card.x + 10, card.y + 5))
-                    surf.blit(self.font_micro.render(sub_line, True, (228, 242, 255)), (card.x + 10, card.y + 24))
-                    self.buttons.append((card, f"SELECT_INC_{idx}"))
-                    y_cursor += 50
-
-            y_cursor = max(y_cursor + 6, 444)
-            surf.blit(self.font_small.render("Despachar unidad terrestre a alerta seleccionada:", True, (215, 228, 242)), (26, y_cursor))
-            y_cursor += 20
-
-            dispatch_btns = [
-                ("[1] Bomberos (Rescate / Incendio)", 1, (188, 44, 40), (255, 165, 160)),
-                ("[2] Ambulancia SAMU (Heridos)", 2, (34, 134, 92), (160, 245, 205)),
-                ("[3] Serenazgo / Policía PNP (Control)", 3, (28, 96, 188), (155, 215, 255)),
-            ]
-            for label, utype, col, bcol in dispatch_btns:
-                brect = pygame.Rect(26, y_cursor, panel_w - 24, 30)
-                self._draw_crisp_button(surf, brect, label, col, bcol, font=self.font_small, align_left=True)
-                self.buttons.append((brect, f"DISPATCH_{utype}"))
-                y_cursor += 35
-
-            surf.blit(self.font_micro.render("Alinear Ortofoto [I/J/K/L] + [ / ]:", True, (218, 232, 248)), (26, y_cursor + 2))
-            cal_specs = [("←", "CAL_LEFT", 26), ("→", "CAL_RIGHT", 72), ("↑", "CAL_UP", 118), ("↓", "CAL_DOWN", 164)]
-            for sym, act, bx in cal_specs:
-                crect = pygame.Rect(bx, y_cursor + 18, 38, 24)
-                self._draw_crisp_button(surf, crect, sym, (28, 46, 70), (120, 195, 255), font=self.font_small)
-                self.buttons.append((crect, act))
-
-        # 6. Registro Tiempo-Historia (Sismograma Educativo)
+        # 6. Sismograma Educativo
         self._draw_seismogram_panel(surf, sim)
 
         # 7. Banner inferior
-        bot_h = 56
+        bot_h = 60
         bot_rect = pygame.Rect(14, self.height - bot_h - 10, self.width - 28, bot_h)
         b_surf = pygame.Surface((bot_rect.width, bot_rect.height), pygame.SRCALPHA)
-        pygame.draw.rect(b_surf, (10, 15, 24, 248), b_surf.get_rect(), border_radius=8)
-        pygame.draw.rect(b_surf, (85, 165, 235, 220), b_surf.get_rect(), width=2, border_radius=8)
+        pygame.draw.rect(b_surf, self.BG_DARK, b_surf.get_rect(), border_radius=8)
+        pygame.draw.rect(b_surf, (85, 165, 235, 230), b_surf.get_rect(), width=2, border_radius=8)
         surf.blit(b_surf, bot_rect.topleft)
 
-        controls_txt = "Cámara: [Arrastrar] Rotar | [Rueda] Zoom | [WASD] Mover | [E] Evacuar Parques | [V] Helicópteros | [R] Reiniciar | [M] Noche/Día"
-        surf.blit(self.font_micro.render(controls_txt, True, (218, 232, 248)), (26, bot_rect.y + 8))
+        controls_txt = (
+            "Controles: [C] Verificar | [X] Descartar Rumor | [1/2/3] Despachar | "
+            "[E] Evacuar | [V] Helis | [M] Día/Noche | [R] Reiniciar"
+        )
+        self._draw_text(
+            surf,
+            self.font_micro,
+            controls_txt,
+            (215, 230, 248),
+            (26, bot_rect.y + 7),
+            max_width=bot_rect.width - 24,
+        )
 
-        banner = getattr(sim, "status_banner", "Listo. Presiona [ESPACIO] para iniciar simulación.")
-        surf.blit(self.font_sub.render(f"> {banner}", True, (135, 245, 185)), (26, bot_rect.y + 28))
+        banner = getattr(sim, "status_banner", "Listo. Presiona [ESPACIO] para iniciar.")
+        self._draw_text(
+            surf,
+            self.font_sub,
+            f"> {banner}",
+            (135, 248, 188),
+            (26, bot_rect.y + 30),
+            shadow=True,
+            max_width=bot_rect.width - 24,
+        )
 
-        # 8. Modal inicial o final
+        # 8. Modal inicial con reglas claras y tema "Tres personas hacen un tigre"
         if getattr(sim, "phase", None) == getattr(sim, "PHASE_INTRO", "INTRO"):
-            mw, mh = 610, 235
+            mw, mh = 800, 388
             mrect = pygame.Rect(self.width // 2 - mw // 2, self.height // 2 - mh // 2, mw, mh)
             msurf = pygame.Surface((mw, mh), pygame.SRCALPHA)
-            pygame.draw.rect(msurf, (10, 15, 24, 250), msurf.get_rect(), border_radius=14)
+            pygame.draw.rect(msurf, self.BG_DARK, msurf.get_rect(), border_radius=14)
             pygame.draw.rect(msurf, (95, 185, 250), msurf.get_rect(), width=2, border_radius=14)
             surf.blit(msurf, mrect.topleft)
 
-            t1 = self.font_title.render("SIMULADOR EDUCATIVO DE SISMO 8.0 Mw — MIRAFLORES", True, (255, 255, 255))
-            t2 = self.font_body.render("1) Ruido Sísmico (Amarillo)  ->  2) Onda P: Vibración Leve (Naranja)  ->  3) Onda S: Fuerte (Rojo)", True, (255, 215, 110))
-            t3 = self.font_body.render("Observa el sismograma tiempo-historia, evacúa hacia parques y despacha ayuda 911.", True, (215, 230, 245))
-            surf.blit(t1, (mrect.centerx - t1.get_width() // 2, mrect.y + 24))
-            surf.blit(t2, (mrect.centerx - t2.get_width() // 2, mrect.y + 62))
-            surf.blit(t3, (mrect.centerx - t3.get_width() // 2, mrect.y + 92))
+            t1_str = "MIRAFLORES 911 — 'TRES PERSONAS HACEN UN TIGRE'"
+            t2_str = "Proverbio: Si 3 testigos distintos reportan un hecho, se confirma como realidad."
+            self._draw_text(
+                surf,
+                self.font_title,
+                t1_str,
+                (255, 230, 120),
+                (mrect.centerx - self.font_title.size(t1_str)[0] // 2, mrect.y + 22),
+                shadow=True,
+            )
+            self._draw_text(
+                surf,
+                self.font_sub,
+                t2_str,
+                (150, 225, 255),
+                (mrect.centerx - self.font_sub.size(t2_str)[0] // 2, mrect.y + 56),
+                shadow=True,
+            )
+            rules = [
+                "1. FILTRA RUMORES: Inspecciona reportes 1/3 o 2/3. Pulsa [C] Verificar o [X] Descartar Rumor (+150 pts).",
+                "2. DESPACHA (3/3): Solo cuando sea [3/3 TIGRE CONFIRMADO], envía [1] Bomberos, [2] SAMU o [3] Serenazgo.",
+                "3. EVACUACIÓN: Pulsa [E] para evacuar ciudadanos hacia los parques seguros de Miraflores.",
+                "4. VICTORIA (Máx. 4:00 min): Resuelve las 3 emergencias confirmadas antes que acabe el tiempo.",
+                "5. DERROTA: Si despachas a rumores, descartas reales (-30% credibilidad) o dejas vencer 2 reales.",
+            ]
+            ry = mrect.y + 96
+            for rline in rules:
+                self._draw_text(surf, self.font_body, rline, (238, 245, 255), (mrect.x + 28, ry), shadow=True, max_width=mw - 56)
+                ry += 34
 
-            sbtn = pygame.Rect(mrect.centerx - 140, mrect.y + 144, 280, 46)
-            self._draw_crisp_button(surf, sbtn, "INICIAR SIMULACRO [ESPACIO]", (32, 148, 92), (180, 255, 215), font=self.font_title)
+            sbtn = pygame.Rect(mrect.centerx - 170, mrect.y + 306, 340, 52)
+            self._draw_crisp_button(surf, sbtn, "INICIAR SIMULACRO [ESPACIO]", (28, 146, 88), (180, 255, 215), font=self.font_title)
             self.buttons.append((sbtn, "START"))
 
         elif getattr(sim, "game_over", False):
-            mw, mh = 480, 185
+            win = getattr(sim, "victory", False)
+            mw, mh = 760, 280
             mrect = pygame.Rect(self.width // 2 - mw // 2, self.height // 2 - mh // 2, mw, mh)
             msurf = pygame.Surface((mw, mh), pygame.SRCALPHA)
-            pygame.draw.rect(msurf, (10, 15, 24, 250), msurf.get_rect(), border_radius=14)
-            pygame.draw.rect(msurf, (255, 185, 85), msurf.get_rect(), width=2, border_radius=14)
+            pygame.draw.rect(msurf, (8, 22, 16, 252) if win else (28, 10, 14, 252), msurf.get_rect(), border_radius=14)
+            pygame.draw.rect(msurf, (110, 250, 175) if win else (255, 105, 95), msurf.get_rect(), width=2, border_radius=14)
             surf.blit(msurf, mrect.topleft)
 
-            t1 = self.font_title.render("SIMULACRO FINALIZADO", True, (255, 220, 120))
-            t2 = self.font_sub.render(f"Personas rescatadas: {rescued} | Puntaje Final: {score}", True, (235, 245, 255))
-            surf.blit(t1, (mrect.centerx - t1.get_width() // 2, mrect.y + 28))
-            surf.blit(t2, (mrect.centerx - t2.get_width() // 2, mrect.y + 68))
+            end_title = getattr(sim, "end_title", "SIMULACRO FINALIZADO")
+            end_reason = getattr(sim, "end_reason", "")
+            stats = (
+                f"Tigres 3/3 resueltos: {res_t}/{tgt_t}  |  Credibilidad 911: {cred}%  |  "
+                f"Rescatados: {getattr(sim, 'rescued_count', 0)}  |  Puntaje: {score}"
+            )
+            self._draw_text(
+                surf,
+                self.font_title,
+                end_title,
+                (135, 255, 190) if win else (255, 140, 130),
+                (mrect.centerx - min(mw - 40, self.font_title.size(end_title)[0]) // 2, mrect.y + 30),
+                shadow=True,
+                max_width=mw - 40,
+            )
+            self._draw_text(
+                surf,
+                self.font_body,
+                end_reason,
+                (242, 248, 255),
+                (mrect.centerx - min(mw - 48, self.font_body.size(end_reason)[0]) // 2, mrect.y + 80),
+                shadow=True,
+                max_width=mw - 48,
+            )
+            self._draw_text(
+                surf,
+                self.font_sub,
+                stats,
+                (255, 225, 125),
+                (mrect.centerx - min(mw - 48, self.font_sub.size(stats)[0]) // 2, mrect.y + 126),
+                shadow=True,
+                max_width=mw - 48,
+            )
 
-            rbtn = pygame.Rect(mrect.centerx - 115, mrect.y + 112, 230, 42)
-            self._draw_crisp_button(surf, rbtn, "REINICIAR SIMULACRO [R]", (45, 115, 195), (165, 220, 255), font=self.font_sub)
+            rbtn = pygame.Rect(mrect.centerx - 135, mrect.y + 188, 270, 48)
+            self._draw_crisp_button(surf, rbtn, "JUGAR DE NUEVO [R]", (38, 110, 192), (165, 220, 255), font=self.font_sub)
             self.buttons.append((rbtn, "RESET"))
 
         return surf

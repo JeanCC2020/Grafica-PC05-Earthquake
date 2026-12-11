@@ -7,9 +7,12 @@ import sys
 
 if sys.platform == "win32":
     try:
-        ctypes.windll.user32.SetProcessDPIAware()
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
-        pass
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 import numpy as np
 import pygame
 from PIL import Image
@@ -137,6 +140,10 @@ class MirafloresRendererApp:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE)
         pygame.display.set_caption(WINDOW_TITLE)
         self.screen = pygame.display.set_mode((self.width, self.height), pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE)
+        fb_w, fb_h = self._get_framebuffer_size()
+        if fb_w > 0 and fb_h > 0:
+            self.width, self.height = fb_w, fb_h
+        glViewport(0, 0, self.width, self.height)
 
         glEnable(GL_DEPTH_TEST)
         glEnable(GL_CULL_FACE)
@@ -314,8 +321,10 @@ class MirafloresRendererApp:
 
         self.hud_tex = glGenTextures(1)
         glBindTexture(GL_TEXTURE_2D, self.hud_tex)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
 
     def _create_instanced_vbo(self, location: int, components: int, data: np.ndarray) -> int:
         vbo = glGenBuffers(1)
@@ -326,18 +335,77 @@ class MirafloresRendererApp:
         glVertexAttribDivisor(location, 1)
         return vbo
 
+    def _get_framebuffer_size(self) -> tuple:
+        try:
+            fb_w, fb_h = pygame.display.get_window_size()
+            if fb_w > 0 and fb_h > 0:
+                return int(fb_w), int(fb_h)
+        except Exception:
+            pass
+        disp_surf = pygame.display.get_surface()
+        if disp_surf is not None:
+            return disp_surf.get_size()
+        return self.width, self.height
+
+    def resize(self, width: int, height: int) -> None:
+        if width <= 0 or height <= 0:
+            return
+        self.width = int(width)
+        self.height = int(height)
+        glViewport(0, 0, self.width, self.height)
+        if hasattr(self, "hud") and self.hud is not None:
+            self.hud.resize(self.width, self.height)
+
+    def _sync_window_size(self) -> tuple:
+        fb_w, fb_h = self._get_framebuffer_size()
+        if fb_w > 0 and fb_h > 0 and (
+            (fb_w, fb_h) != (self.width, self.height)
+            or (self.hud.width, self.hud.height) != (fb_w, fb_h)
+        ):
+            self.resize(fb_w, fb_h)
+        return fb_w, fb_h
+
     def _toggle_fullscreen(self) -> None:
         self.is_fullscreen = not self.is_fullscreen
         self.hud.is_fullscreen = self.is_fullscreen
         if self.is_fullscreen:
-            info = pygame.display.Info()
-            self.width, self.height = info.current_w, info.current_h
-            self.screen = pygame.display.set_mode((self.width, self.height), pygame.OPENGL | pygame.DOUBLEBUF | pygame.FULLSCREEN)
+            cur_w, cur_h = self._get_framebuffer_size()
+            if cur_w > 0 and cur_h > 0:
+                self._windowed_size = (cur_w, cur_h)
+            desktop_sizes = pygame.display.get_desktop_sizes()
+            target_w, target_h = desktop_sizes[0] if desktop_sizes else (1920, 1080)
+            try:
+                self.screen = pygame.display.set_mode(
+                    (0, 0),
+                    pygame.OPENGL | pygame.DOUBLEBUF | pygame.FULLSCREEN,
+                )
+            except pygame.error:
+                self.screen = pygame.display.set_mode(
+                    (target_w, target_h),
+                    pygame.OPENGL | pygame.DOUBLEBUF | pygame.NOFRAME,
+                )
+                if sys.platform == "win32":
+                    try:
+                        hwnd = pygame.display.get_wm_info().get("window")
+                        if hwnd:
+                            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, target_w, target_h, 0x0004)
+                    except Exception:
+                        pass
         else:
-            self.width, self.height = 1366, 768
-            self.screen = pygame.display.set_mode((self.width, self.height), pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE)
-        glViewport(0, 0, self.width, self.height)
-        self.hud.resize(self.width, self.height)
+            win_w, win_h = getattr(self, "_windowed_size", (DEFAULT_WIDTH, DEFAULT_HEIGHT))
+            self.screen = pygame.display.set_mode(
+                (win_w, win_h),
+                pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE,
+            )
+            if sys.platform == "win32":
+                try:
+                    hwnd = pygame.display.get_wm_info().get("window")
+                    if hwnd:
+                        ctypes.windll.user32.ShowWindow(hwnd, 9)
+                except Exception:
+                    pass
+        fb_w, fb_h = self._get_framebuffer_size()
+        self.resize(fb_w, fb_h)
 
     def _cycle_view_mode(self) -> None:
         self.view_mode = (self.view_mode + 1) % 3
@@ -945,10 +1013,26 @@ class MirafloresRendererApp:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                elif event.type == pygame.VIDEORESIZE and not self.is_fullscreen:
-                    self.width, self.height = max(960, event.w), max(600, event.h)
-                    glViewport(0, 0, self.width, self.height)
-                    self.hud.resize(self.width, self.height)
+                elif event.type == pygame.VIDEORESIZE:
+                    fb_w, fb_h = self._get_framebuffer_size()
+                    if fb_w <= 0 or fb_h <= 0:
+                        fb_w, fb_h = int(event.w), int(event.h)
+                    self.resize(fb_w, fb_h)
+                elif event.type in (
+                    getattr(pygame, "WINDOWSIZECHANGED", -1),
+                    getattr(pygame, "WINDOWRESIZED", -1),
+                ):
+                    fb_w, fb_h = self._get_framebuffer_size()
+                    if fb_w <= 0 or fb_h <= 0:
+                        fb_w = int(getattr(event, "x", self.width))
+                        fb_h = int(getattr(event, "y", self.height))
+                    self.resize(fb_w, fb_h)
+                elif event.type in (
+                    getattr(pygame, "WINDOWMAXIMIZED", -1),
+                    getattr(pygame, "WINDOWRESTORED", -1),
+                ):
+                    fb_w, fb_h = self._get_framebuffer_size()
+                    self.resize(fb_w, fb_h)
                 elif event.type == pygame.KEYDOWN:
                     mods = pygame.key.get_mods()
                     step = 0.25 if (mods & pygame.KMOD_SHIFT) else 1.5
@@ -962,11 +1046,16 @@ class MirafloresRendererApp:
                         self.sim.order_evacuation_to_parks()
                     elif event.key == pygame.K_v:
                         self.sim.trigger_alert_and_helicopters()
+                    elif event.key == pygame.K_c:
+                        self.sim.verify_selected_incident()
+                    elif event.key == pygame.K_x:
+                        self.sim.discard_selected_incident()
                     elif event.key in (pygame.K_SPACE, pygame.K_RETURN) and self.sim.phase == self.sim.PHASE_INTRO:
                         self.sim.start_simulation()
                     elif event.key == pygame.K_h:
                         self.hud.panel_hidden = not self.hud.panel_hidden
                     elif event.key == pygame.K_r:
+                        self.hud.inc_scroll = 0
                         self.sim.reset(skip_intro=False)
                     elif event.key == pygame.K_1:
                         self.sim.dispatch_unit(1)
@@ -991,21 +1080,19 @@ class MirafloresRendererApp:
                         res = self.hud.handle_click(event.pos, self.sim)
                         if res == "TOGGLE_FULLSCREEN":
                             self._toggle_fullscreen()
-                        elif res == "CAL_LEFT":
-                            self._nudge_sat_bounds(-1.0, 0.0)
-                        elif res == "CAL_RIGHT":
-                            self._nudge_sat_bounds(1.0, 0.0)
-                        elif res == "CAL_UP":
-                            self._nudge_sat_bounds(0.0, -1.0)
-                        elif res == "CAL_DOWN":
-                            self._nudge_sat_bounds(0.0, 1.0)
                         elif not res:
                             self.dragging = True
                             self.last_mouse = event.pos
                     elif event.button == 4:
-                        self.cam_dist = max(8.0, self.cam_dist - 3.5)
+                        if not self.hud.panel_hidden and event.pos[0] <= 444 and 60 <= event.pos[1] <= self.height - 70:
+                            self.hud.inc_scroll = max(0, self.hud.inc_scroll - 1)
+                        else:
+                            self.cam_dist = max(8.0, self.cam_dist - 3.5)
                     elif event.button == 5:
-                        self.cam_dist = min(145.0, self.cam_dist + 4.5)
+                        if not self.hud.panel_hidden and event.pos[0] <= 444 and 60 <= event.pos[1] <= self.height - 70:
+                            self.hud.inc_scroll += 1
+                        else:
+                            self.cam_dist = min(145.0, self.cam_dist + 4.5)
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     self.dragging = False
                 elif event.type == pygame.MOUSEMOTION and self.dragging:
@@ -1042,14 +1129,19 @@ class MirafloresRendererApp:
                     np.sin(self.sim.elapsed_time * 47.0) * mag,
                 ], dtype=np.float32)
 
+            fb_w, fb_h = self._sync_window_size()
+            if fb_w <= 0 or fb_h <= 0:
+                continue
+
             eye = self.cam_target + np.array([
                 self.cam_dist * np.cos(self.cam_pitch) * np.sin(self.cam_yaw),
                 self.cam_dist * np.sin(self.cam_pitch),
                 self.cam_dist * np.cos(self.cam_pitch) * np.cos(self.cam_yaw),
             ], dtype=np.float32)
 
+            aspect_ratio = self.width / max(1, self.height)
             view = look_at_matrix(eye + shake, self.cam_target + shake * 0.3, np.array([0.0, 1.0, 0.0], dtype=np.float32))
-            proj = perspective_matrix(46.0, self.width / self.height, 0.5, 450.0)
+            proj = perspective_matrix(46.0, aspect_ratio, 0.5, 450.0)
 
             if self.view_mode == 0:
                 glClearColor(0.03, 0.06, 0.12, 1.0)
@@ -1098,13 +1190,15 @@ class MirafloresRendererApp:
             glDrawElementsInstanced(GL_TRIANGLES, self.index_count, GL_UNSIGNED_INT, None, total_instances)
 
             hud_surf = self.hud.draw(self.sim, view, proj, self.cam_dist)
+            hud_w, hud_h = hud_surf.get_size()
             hud_rgba = pygame.image.tostring(hud_surf, "RGBA", False)
             glDisable(GL_DEPTH_TEST)
             glDisable(GL_CULL_FACE)
             glUseProgram(self.hud_shader)
             glActiveTexture(GL_TEXTURE0)
             glBindTexture(GL_TEXTURE_2D, self.hud_tex)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, self.width, self.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, hud_rgba)
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, hud_w, hud_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, hud_rgba)
             glUniform1i(glGetUniformLocation(self.hud_shader, "uHudTex"), 0)
             glBindVertexArray(self.hud_vao)
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)

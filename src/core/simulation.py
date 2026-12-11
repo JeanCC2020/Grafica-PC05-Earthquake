@@ -26,11 +26,16 @@ class Incident:
     zone: str
     pos: np.ndarray
     required_unit: int  # 1: Bomberos, 2: Ambulancia, 3: Serenazgo/PNP
-    disaster_kind: str = "GENERICO"  # "DERRUMBE_MALECON", "DERRUMBE_EDIFICIO", "EXPLOSION_GAS"
+    disaster_kind: str = "GENERICO"  # "DERRUMBE_MALECON", "DERRUMBE_EDIFICIO", "EXPLOSION_GAS", "FALSO_RUMOR"
     severity: float = 1.0
-    timer: float = 75.0
+    timer: float = 95.0
     assigned_unit: Optional[int] = None
+    report_count: int = 1          # 1/3 Rumor inicial -> 2/3 En verificación -> 3/3 Tigre confirmado
+    is_real_emergency: bool = True
     tiger_formed: bool = False
+    next_report_in: float = 6.0
+    context_hint: str = ""
+    rumor_exposed: bool = False
 
 
 @dataclass
@@ -90,10 +95,12 @@ class EducationalSeismicSimulation:
     PHASE_QUAKE = "TERREMOTO_8_0"
     PHASE_POST = "POST_SISMO_TSUNAMI"
 
+    # Duración máxima total de la partida: 4:00 min (240 s) -> cumple estricto < 5 min
+    MAX_GAME_DURATION = 240.0
+
     def __init__(self, audio_engine=None) -> None:
         self.audio = audio_engine
         self.rng = random.Random(42)
-        # Epicentro ubicado varios km mar adentro frente a la costa de Miraflores (costa en X ≈ -17)
         self.quake_center = np.array([-118.0, 0.0, 22.0], dtype=np.float32)
 
         self.city_offsets = np.zeros((0, 3), dtype=np.float32)
@@ -108,8 +115,7 @@ class EducationalSeismicSimulation:
         self.safe_parks: List[SafeParkZone] = []
         self.evacuation_order_active = False
 
-        # Registro tiempo-historia (sismograma) para educación: cada muestra es (tiempo, aceleracion_g, etapa_onda)
-        # etapa_onda: 0 = Calma, 1 = Ruido (Amarillo), 2 = Onda P (Naranja), 3 = Onda S (Rojo), 4 = Post-sismo (Celeste)
+        # Registro tiempo-historia (sismograma): (tiempo, aceleracion_g, etapa_onda)
         self.seismogram_history: Deque[Tuple[float, float, int]] = deque(maxlen=260)
 
         self.reset(skip_intro=False)
@@ -119,21 +125,17 @@ class EducationalSeismicSimulation:
             self.audio.play(sound_name)
 
     def build_fallback_procedural_city(self) -> None:
-        """Genera la topografía 3D de Miraflores (mar, acantilado Costa Verde, parques y edificios) si falta el .npz."""
         offsets, scales, colors, types = [], [], [], []
-        # Océano Pacífico (X < -17)
         offsets.append([-75.0, -0.15, 0.0])
         scales.append([116.0, 0.3, 220.0])
         colors.append([0.07, 0.24, 0.34])
         types.append(-1.0)
 
-        # Plataforma urbana de Miraflores (X >= -17)
         offsets.append([48.0, 0.95, 0.0])
         scales.append([130.0, 2.0, 220.0])
         colors.append([0.26, 0.28, 0.30])
         types.append(0.0)
 
-        # Acantilado Costa Verde
         for z in np.linspace(-95.0, 95.0, 64):
             cx = -17.0 - 0.18 * float(z)
             offsets.append([cx, 0.95, float(z)])
@@ -141,7 +143,6 @@ class EducationalSeismicSimulation:
             colors.append([0.42, 0.36, 0.26])
             types.append(0.0)
 
-        # Parques verdes
         for _, px, pz, rad in [
             ("Kennedy", -0.8, 1.4, 2.8),
             ("7Junio", 0.4, -1.2, 2.4),
@@ -153,17 +154,14 @@ class EducationalSeismicSimulation:
             colors.append([0.18, 0.56, 0.26])
             types.append(1.0)
 
-        # Manzanas y edificios 3D de Miraflores
         rng = random.Random(101)
         for gx in np.arange(-12.0, 52.0, 3.2):
             for gz in np.arange(-52.0, 52.0, 3.2):
                 coast_x = -17.0 - 0.18 * float(gz)
                 if gx < coast_x + 3.2:
                     continue
-                # Dejar libres los parques principales
                 if (abs(gx + 0.8) < 3.4 and abs(gz - 1.4) < 3.4) or (abs(gx - 0.4) < 3.0 and abs(gz + 1.2) < 3.0):
                     continue
-                # Avenidas principales (Larco X≈2.2, Benavides Z≈5.0)
                 if abs(gx - 2.2) < 1.3 or abs(gz - 5.0) < 1.3:
                     continue
                 h = rng.uniform(1.4, 7.8) if (abs(gx - 2.2) < 12.0 and abs(gz - 3.0) < 18.0) else rng.uniform(1.1, 4.2)
@@ -283,23 +281,22 @@ class EducationalSeismicSimulation:
             self.audio.stop_quake_rumble()
 
         self.phase = self.PHASE_NORMAL if skip_intro else self.PHASE_INTRO
-        self.phase_label = "ESPERANDO INICIO" if not skip_intro else "NORMAL (T-10.0s AL SISMO)"
+        self.phase_label = "ESPERANDO INICIO" if not skip_intro else "NORMAL (T-8.0s AL SISMO)"
         self.elapsed_time = 0.0
         self.sim_time = 0.0
-        self.pre_quake_countdown = 10.0
+        self.game_time_remaining = self.MAX_GAME_DURATION
+        self.pre_quake_countdown = 8.0
         self.quake_duration = 60.0
         self.quake_elapsed = 0.0
         self.quake_intensity = 0.0
 
-        # Estación Acelerográfica del IGP ubicada en el Malecón de Miraflores (borde del acantilado)
         self.igp_station_pos = np.array([-14.5, self.get_terrain_y(-14.5, 4.5), 4.5], dtype=np.float32)
 
-        # Frentes de onda desde el epicentro marino (X = -118, Z = 22 -> distancia a Estación IGP Malecón ≈ 105u)
-        self.noise_wave_radius = 0.0   # Amarillo: Ruido sísmico inicial (no vibra edificios)
-        self.p_wave_radius = 0.0       # Naranja: Onda P (Primaria - vibración de poca intensidad)
-        self.s_wave_radius = 0.0       # Rojo: Onda S (Secundaria - remesón fuerte)
-        self.tsunami_wave_radius = 0.0 # Desactivada
-        self.active_wave_stage = 0     # 0: Calma, 1: Ruido, 2: Onda P, 3: Onda S, 4: Post-Sismo
+        self.noise_wave_radius = 0.0
+        self.p_wave_radius = 0.0
+        self.s_wave_radius = 0.0
+        self.tsunami_wave_radius = 0.0
+        self.active_wave_stage = 0
         self.active_wave_name = "ESTACIÓN IGP MALECÓN: CALMA (0.00 g)"
         self.current_pga_g = 0.002
 
@@ -308,11 +305,22 @@ class EducationalSeismicSimulation:
         self.p_arrival_sim_time: Optional[float] = None
         self.seismic_p_elapsed: float = 0.0
         self._rock_sound_cooldown = 0.0
-        self._sample_accum = 0.0
 
+        # Estado de reglas, puntuación, victoria y derrota ("Tres personas hacen un tigre")
         self.score = 0
+        self.credibility = 100          # Credibilidad operativa de la Central 911 (0% = Derrota)
         self.rescued_count = 0
+        self.resolved_tigers = 0        # Emergencias reales (3/3 reportes) resueltas con éxito
+        self.target_tigers_to_win = 3   # Meta para ganar la partida
+        self.missed_tigers = 0          # Emergencias reales vencidas sin atención (2 = Derrota)
+        self.false_dispatches = 0       # Despachos precipitados a rumores 1/3 sin verificar
+        self.incidents_spawned = False
+
         self.game_over = False
+        self.victory = False
+        self.end_title = ""
+        self.end_reason = ""
+
         self.tsunami_alert_active = False
         self.heli_alert_active = False
         self.evacuation_order_active = False
@@ -324,9 +332,10 @@ class EducationalSeismicSimulation:
         for k in range(120):
             self.seismogram_history.append((-6.0 + k * 0.05, 0.002 * math.sin(k * 0.7), 0))
 
-        self.status_banner = "Simulador listo. Presiona [ESPACIO] para iniciar el escenario normal previo al sismo."
+        self.status_banner = (
+            "CENTRAL 911: Recuerda 'Tres personas hacen un tigre'. Verifica 3/3 reportes antes de despachar unidades."
+        )
 
-        self.igp_station_pos = np.array([-14.5, self.get_terrain_y(-14.5, 4.5), 4.5], dtype=np.float32)
         self._init_safe_parks()
         self._init_units()
         self._init_pedestrians()
@@ -523,7 +532,6 @@ class EducationalSeismicSimulation:
             ("TAXI", [0.95, 0.80, 0.14]),
             ("BUS",  [0.20, 0.52, 0.78]),
         ]
-        # Corredores viales principales (nombre, eje, coordenada_via, min_span, max_span, cantidad)
         corridors = [
             ("Av. José Larco", "Z", 2.2, -3.5, 28.0, 7),
             ("Av. Alfredo Benavides", "X", 5.0, -2.5, 30.0, 7),
@@ -591,7 +599,7 @@ class EducationalSeismicSimulation:
                 cruise_altitude=14.5,
             ),
             MonitoringHelicopter(
-                callsign="HELI-FAP-03 (Monitoreo Tsunami)",
+                callsign="HELI-FAP-03 (Monitoreo Aéreo)",
                 base_pos=base3.copy(),
                 pos=base3.copy(),
                 orbit_center=np.array([-14.0, 0.0, -6.0], dtype=np.float32),
@@ -601,20 +609,35 @@ class EducationalSeismicSimulation:
             ),
         ]
 
+    def _finish_game(self, victory: bool, title: str, reason: str) -> None:
+        if self.game_over:
+            return
+        self.game_over = True
+        self.victory = victory
+        self.end_title = title
+        self.end_reason = reason
+        if self.audio is not None and hasattr(self.audio, "stop_quake_rumble"):
+            self.audio.stop_quake_rumble()
+        self._play_audio("resolved" if victory else "error_buzz")
+        self.status_banner = f"{title}: {reason}"
+
     def start_simulation(self) -> None:
         if self.phase == self.PHASE_INTRO:
             self._play_audio("ui_click")
             self.phase = self.PHASE_NORMAL
             self.sim_time = 0.0
-            self.pre_quake_countdown = 10.0
+            self.pre_quake_countdown = 8.0
             self.p_wave_warned = False
-            self.phase_label = "NORMAL — T-10.0s AL SISMO"
-            self.status_banner = "Actividad normal en Parque Kennedy y Malecón. Ruptura marina 8.0 Mw iniciará en 10 segundos..."
+            self.phase_label = "NORMAL — T-8.0s AL SISMO"
+            self.status_banner = "Actividad normal en Miraflores. Ruptura marina 8.0 Mw iniciará en 8 segundos..."
 
     def order_evacuation_to_parks(self, play_sound: bool = True) -> None:
+        first_activation = not self.evacuation_order_active
         self.evacuation_order_active = True
         if play_sound:
             self._play_audio("p_wave_alert")
+        if first_activation:
+            self.score += 150
         if not self.safe_parks:
             self._init_safe_parks()
 
@@ -633,7 +656,7 @@ class EducationalSeismicSimulation:
             ped.target_park_name = nearest_park.name
 
         self.status_banner = (
-            "ORDEN DE EVACUACIÓN ACTIVA: Población dirigiéndose a parques seguros (Kennedy, 7 de Junio, del Amor, Raimondi)."
+            "ORDEN DE EVACUACIÓN ACTIVA (+150 pts): Población dirigiéndose a parques seguros de Miraflores."
         )
 
     def trigger_alert_and_helicopters(self) -> None:
@@ -641,28 +664,25 @@ class EducationalSeismicSimulation:
         self._play_audio("tsunami_alert")
         if not self.heli_alert_active:
             self.heli_alert_active = True
+            self.score += 100
             for h in self.helicopters:
                 h.active = True
                 h.state = "EN_RUTA"
-            self.status_banner = "ALERTA ACTIVADA: Helicópteros HELI-PNP-01 y HELI-FAP-02 despegando desde base para monitoreo."
+            self.status_banner = "ALERTA AÉREA ACTIVADA (+100 pts): Helicópteros desplegados para verificar emergencias."
         else:
             if self.selected_incident is not None:
                 self.helicopters[0].orbit_center = np.array(
                     [self.selected_incident.pos[0], 0.0, self.selected_incident.pos[2]], dtype=np.float32
                 )
-                self.status_banner = f"ALERTA REDIRIGIDA: {self.helicopters[0].callsign} monitoreando {self.selected_incident.title}."
+                self.status_banner = f"ALERTA REDIRIGIDA: {self.helicopters[0].callsign} verificando {self.selected_incident.title}."
             else:
-                self.status_banner = "ALERTA ACTIVA: Helicópteros en vuelo monitoreando Parque Kennedy y Costa Verde."
+                self.status_banner = "ALERTA AÉREA ACTIVA: Helicópteros patrullando Miraflores."
 
     def _trigger_earthquake(self) -> None:
         self.phase = self.PHASE_QUAKE
         self.quake_elapsed = 0.0
         self.quake_intensity = 1.0
 
-        # Las 3 ondas parten desde el epicentro marino (-118, 0, 22) en diferentes instantes / velocidades:
-        # 1) Ruido sísmico (Amarillo): parte en t=0 a 46 u/s -> llega a la costa (~101u) en ~2.2s
-        # 2) Onda P (Naranja): parte en t=0.6s a 34 u/s -> llega a la costa en ~3.5s (vibración leve)
-        # 3) Onda S (Rojo): parte en t=1.6s a 21 u/s -> llega a la costa en ~6.4s (vibración fuerte)
         self.noise_wave_radius = 2.0
         self.p_wave_radius = 0.0
         self.s_wave_radius = 0.0
@@ -675,19 +695,72 @@ class EducationalSeismicSimulation:
             self.audio.set_quake_volume(0.25)
 
         self.status_banner = (
-            "¡RUPTURA MARINA 8.0 Mw! [1] Ruido Sísmico (Amarillo) -> [2] Onda P (Naranja) -> [3] Onda S (Rojo) viajando hacia la costa."
+            "¡RUPTURA MARINA 8.0 Mw! [1] Ruido Sísmico (Amarillo) -> [2] Onda P (Naranja) -> [3] Onda S (Rojo)."
         )
 
+    @staticmethod
+    def _build_context_hint(
+        disaster_kind: str,
+        report_count: int,
+        is_real: bool,
+        rumor_exposed: bool = False,
+    ) -> str:
+        if not is_real:
+            if rumor_exposed:
+                return "Sin más testigos: es un rumor. Pulsa [X] para descartar."
+            if report_count >= 2:
+                return "2 mensajes reenviados sin fotos ni confirmación."
+            return "Solo 1 llamada anónima sin corroboración."
+
+        hints = {
+            "DERRUMBE_MALECON": {
+                1: "1 llamada reporta caída de rocas en el acantilado.",
+                2: "2 transeúntes reportan bloqueo vial en el Malecón.",
+                3: "3 vecinos distintos confirman derrumbe en Malecón.",
+            },
+            "DERRUMBE_EDIFICIO": {
+                1: "1 llamada anónima reporta polvo en Av. Larco.",
+                2: "2 reportes indican colapso parcial de fachada.",
+                3: "3 testigos confirman edificio colapsado con heridos.",
+            },
+            "EXPLOSION_GAS": {
+                1: "1 llamada menciona olor fuerte a gas en Benavides.",
+                2: "2 vecinos escucharon estruendo y ven humo denso.",
+                3: "3 vecinos distintos reportan humo y llamas activas.",
+            },
+        }
+        kind_map = hints.get(disaster_kind, {})
+        return kind_map.get(min(3, max(1, report_count)), "Reporte ciudadano recibido en la Central 911.")
+
     def _spawn_initial_incidents(self) -> None:
-        if self.incidents:
+        if self.incidents_spawned:
             return
+        self.incidents_spawned = True
+
+        # 3 emergencias reales que escalan de 1/3 -> 2/3 -> 3/3 ("Tres personas hacen un tigre")
+        # + 2 rumores falsos (1/3 y 2/3) con duración extendida (55s–70s) para filtrarlos activamente
         spots = [
             (
-                "Derrumbe en el Malecón (Acantilado)",
+                "Derrumbe en el Malecón",
                 "Malecón de la Reserva",
                 np.array([-14.8, self.get_terrain_y(-14.8, 12.5), 12.5], dtype=np.float32),
                 3,
                 "DERRUMBE_MALECON",
+                True,
+                2,      # Ya inicia con 2/3 testigos -> falta 1 para confirmar
+                5.0,
+                120.0,
+            ),
+            (
+                "Rumor: Tsunami en Parque Kennedy",
+                "Parque Kennedy (Centro)",
+                np.array([-1.5, self.get_terrain_y(-1.5, 2.2), 2.2], dtype=np.float32),
+                3,
+                "FALSO_RUMOR",
+                False,  # FALSO RUMOR (1/3 testigo; dura 60s para investigar y descartar)
+                1,
+                999.0,
+                60.0,
             ),
             (
                 "Derrumbe de Edificio Multifamiliar",
@@ -695,6 +768,21 @@ class EducationalSeismicSimulation:
                 np.array([3.6, self.get_terrain_y(3.6, 8.5), 8.5], dtype=np.float32),
                 2,
                 "DERRUMBE_EDIFICIO",
+                True,
+                1,
+                7.0,
+                135.0,
+            ),
+            (
+                "Rumor: Caída de Puente Angamos",
+                "Av. Angamos Este",
+                np.array([10.0, self.get_terrain_y(10.0, -14.5), -14.5], dtype=np.float32),
+                1,
+                "FALSO_RUMOR",
+                False,  # FALSO RUMOR (2/3 testigos; sin 3er testigo, dura 68s)
+                2,
+                999.0,
+                68.0,
             ),
             (
                 "Explosión de Gas en Avenida",
@@ -702,13 +790,102 @@ class EducationalSeismicSimulation:
                 np.array([11.5, self.get_terrain_y(11.5, 5.0), 5.0], dtype=np.float32),
                 1,
                 "EXPLOSION_GAS",
+                True,
+                1,
+                9.0,
+                145.0,
             ),
         ]
         self.incidents = [
-            Incident(title=t, zone=z, pos=p, required_unit=u, disaster_kind=dk, timer=85.0 + i * 10.0)
-            for i, (t, z, p, u, dk) in enumerate(spots)
+            Incident(
+                title=t,
+                zone=z,
+                pos=p,
+                required_unit=u,
+                disaster_kind=dk,
+                is_real_emergency=is_real,
+                report_count=rep,
+                tiger_formed=(rep >= 3),
+                next_report_in=nxt,
+                timer=tmr,
+                context_hint=self._build_context_hint(dk, rep, is_real),
+            )
+            for (t, z, p, u, dk, is_real, rep, nxt, tmr) in spots
         ]
         self.selected_incident = self.incidents[0]
+
+    def verify_selected_incident(self) -> None:
+        """Corrobora un reporte buscando más testigos ([C] VERIFICAR / CORROBORAR)."""
+        if self.selected_incident is None and self.incidents:
+            self.selected_incident = self.incidents[0]
+        inc = self.selected_incident
+        if inc is None:
+            self._play_audio("error_buzz")
+            self.status_banner = "No hay reportes ciudadanos seleccionados para verificar."
+            return
+
+        if not inc.is_real_emergency:
+            inc.rumor_exposed = True
+            inc.context_hint = self._build_context_hint(
+                inc.disaster_kind, inc.report_count, False, rumor_exposed=True
+            )
+            self._play_audio("ui_click")
+            self.status_banner = (
+                f"VERIFICACIÓN '{inc.title}': Sin más testigos: es un rumor. Pulsa [X] DESCARTAR RUMOR (+150 pts)."
+            )
+            return
+
+        if inc.report_count < 3:
+            inc.report_count += 1
+            inc.context_hint = self._build_context_hint(inc.disaster_kind, inc.report_count, True)
+            if inc.report_count >= 3:
+                inc.tiger_formed = True
+                self._play_audio("tiger_alert")
+                self.status_banner = (
+                    f"¡3/3 TIGRE CONFIRMADO! '{inc.title}' verificado por 3 testigos. ¡Despacha la unidad ahora!"
+                )
+            else:
+                self._play_audio("incoming_call")
+                self.status_banner = (
+                    f"CORROBORACIÓN ({inc.report_count}/3): Falta 1 testigo más para confirmar '{inc.title}'."
+                )
+        else:
+            self._play_audio("ui_click")
+            self.status_banner = f"'{inc.title}' ya está confirmado (3/3). Despacha la unidad recomendada en el Paso 3."
+
+    def discard_selected_incident(self) -> None:
+        """Descarta un falso rumor 1/3 o 2/3 ([X] DESCARTAR RUMOR). Penaliza si es emergencia real."""
+        if self.selected_incident is None and self.incidents:
+            self.selected_incident = self.incidents[0]
+        inc = self.selected_incident
+        if inc is None:
+            self._play_audio("error_buzz")
+            self.status_banner = "No hay reportes ciudadanos seleccionados para descartar."
+            return
+
+        if not inc.is_real_emergency:
+            self.incidents.remove(inc)
+            self.score += 150
+            self.credibility = min(100, self.credibility + 5)
+            self._play_audio("resolved")
+            self.status_banner = (
+                f"RUMOR DESCARTADO (+150 pts): '{inc.title}' ({inc.report_count}/3) era una falsa alarma."
+            )
+            self.selected_incident = self.incidents[0] if self.incidents else None
+            return
+
+        # Descartar una emergencia real penaliza -30% de credibilidad
+        self.credibility = max(0, self.credibility - 30)
+        self._play_audio("error_buzz")
+        self.status_banner = (
+            f"¡ERROR! '{inc.title}' es una emergencia real en curso — NO descartar. Credibilidad -30% ({self.credibility}%)."
+        )
+        if self.credibility <= 0:
+            self._finish_game(
+                False,
+                "DERROTA — COLAPSO OPERATIVO EN CENTRAL 911",
+                "Descartaste emergencias reales y agotaste la credibilidad operativa.",
+            )
 
     def dispatch_unit(self, unit_type: int) -> None:
         if self.selected_incident is None and self.incidents:
@@ -718,18 +895,49 @@ class EducationalSeismicSimulation:
             self.status_banner = "No hay alertas activas para despachar unidades en este momento."
             return
 
+        inc = self.selected_incident
+
+        # Regla central: "Tres personas hacen un tigre" -> No despachar a rumores sin 3/3 fuentes
+        if not inc.is_real_emergency or inc.report_count < 3:
+            self.false_dispatches += 1
+            self.credibility = max(0, self.credibility - 25)
+            self.score = max(0, self.score - 100)
+            self._play_audio("error_buzz")
+            if not inc.is_real_emergency:
+                self.incidents.remove(inc)
+                self.selected_incident = self.incidents[0] if self.incidents else None
+                self.status_banner = (
+                    f"¡FALSA ALARMA! Despachaste a un rumor ({inc.report_count}/3) sin descartar. Credibilidad -25% ({self.credibility}%)."
+                )
+            else:
+                self.status_banner = (
+                    f"¡AÚN NO CONFIRMADO ({inc.report_count}/3)! Requiere 3/3 testigos antes de despachar. Credibilidad -25%."
+                )
+            if self.credibility <= 0:
+                self._finish_game(
+                    False,
+                    "DERROTA — COLAPSO OPERATIVO EN CENTRAL 911",
+                    "Despachaste unidades a rumores sin confirmar y agotaste la credibilidad operativa.",
+                )
+            return
+
+        if inc.assigned_unit is not None:
+            self._play_audio("ui_click")
+            self.status_banner = f"Ya hay una unidad en camino hacia '{inc.title}'."
+            return
+
         for u in self.units:
             if u.unit_type == unit_type and u.is_available:
                 u.is_available = False
-                u.target_incident = self.selected_incident
-                u.work_timer = 4.0
-                self.selected_incident.assigned_unit = unit_type
+                u.target_incident = inc
+                u.work_timer = 3.2
+                inc.assigned_unit = unit_type
                 self._play_audio("dispatch_ok")
-                self.status_banner = f"DESPACHO 911: {u.name} en camino hacia '{self.selected_incident.title}'."
+                self.status_banner = f"DESPACHO 911: {u.name} en camino hacia '{inc.title}' [3/3 CONFIRMADO]."
                 return
 
         self._play_audio("error_buzz")
-        self.status_banner = "Esa unidad ya está atendiendo una emergencia. Espera a que finalice."
+        self.status_banner = "Esa unidad ya está atendiendo una emergencia. Espera a que regrese o quede libre."
 
     def update(self, dt: float) -> None:
         self.elapsed_time += dt
@@ -741,7 +949,6 @@ class EducationalSeismicSimulation:
                 h.rotor_angle = (h.rotor_angle + dt * 32.0) % math.tau
                 h.orbit_angle = (h.orbit_angle + dt * 0.48) % math.tau
                 if idx_h == 0 and self.selected_incident is not None:
-                    # El helicóptero de rescate se posiciona en estacionario bajo sobre la emergencia seleccionada
                     inc_p = self.selected_incident.pos
                     desired = np.array([
                         inc_p[0] + math.cos(h.orbit_angle) * 2.8,
@@ -788,12 +995,10 @@ class EducationalSeismicSimulation:
                 ped.pos[2] = nz
             ped.pos[1] = self.get_terrain_y(float(ped.pos[0]), float(ped.pos[2]))
 
-        # Movimiento de vehículos civiles en las calles y avenidas
         for veh in getattr(self, "vehicles", []):
-            # Reducir velocidad durante Onda S o cerca de un incidente activo
             slow_factor = 0.25 if getattr(self, "active_wave_stage", 0) == 3 else 1.0
             for inc in self.incidents:
-                if float(np.hypot(inc.pos[0] - veh.pos[0], inc.pos[2] - veh.pos[2])) < 4.2:
+                if inc.is_real_emergency and float(np.hypot(inc.pos[0] - veh.pos[0], inc.pos[2] - veh.pos[2])) < 4.2:
                     slow_factor = 0.0
                     break
             eff_speed = veh.base_speed * slow_factor
@@ -817,9 +1022,19 @@ class EducationalSeismicSimulation:
             return
 
         self.sim_time += dt
+        self.game_time_remaining = max(0.0, self.MAX_GAME_DURATION - self.sim_time)
+
+        # Condición de derrota por límite máximo de tiempo (< 5 minutos)
+        if self.game_time_remaining <= 0.0:
+            self._finish_game(
+                False,
+                "DERROTA — TIEMPO LÍMITE DE 4:00 MIN AGOTADO",
+                f"Se agotó el tiempo del simulacro. Resolviste {self.resolved_tigers}/{self.target_tigers_to_win} emergencias confirmadas.",
+            )
+            return
 
         if self.phase == self.PHASE_NORMAL:
-            self.pre_quake_countdown = max(0.0, 10.0 - self.sim_time)
+            self.pre_quake_countdown = max(0.0, 8.0 - self.sim_time)
             self.phase_label = f"NORMAL — RUPTURA EN {self.pre_quake_countdown:0.1f}s"
             self.active_wave_stage = 0
             self.active_wave_name = "CALMA SÍSMICA (0.00 g)"
@@ -830,18 +1045,13 @@ class EducationalSeismicSimulation:
                 self._trigger_earthquake()
             return
 
-        # Distancia exacta desde el epicentro marino (-118, 22) hasta la Estación Acelerográfica del IGP en el Malecón (-14.5, 4.5 -> ~105.0u)
         dist_igp = float(np.hypot(self.igp_station_pos[0] - self.quake_center[0], self.igp_station_pos[2] - self.quake_center[2]))
 
         if self.phase == self.PHASE_QUAKE:
             self.quake_elapsed += dt
-            # Velocidades calibradas para que desde que llega la Onda P (naranja) al IGP Malecón dure 1 minuto (60.0s):
-            # 1) Onda Amarilla (Ruido precursor): llega al Malecón (105u) a los ~6.0s (solo sonido, sin vibrar edificios)
             self.noise_wave_radius += 17.5 * dt
-            # 2) Onda Naranja (Onda P): parte a los 3.0s y llega al Malecón a los ~13.0s -> inicia cronómetro 00:00.0 -> 01:00.0
             if self.quake_elapsed >= 3.0:
                 self.p_wave_radius += 10.5 * dt
-            # 3) Onda Roja (Onda S): parte a los 7.0s y llega al Malecón a los ~23.9s (~11s después de Onda P)
             if self.quake_elapsed >= 7.0:
                 self.s_wave_radius += 6.2 * dt
 
@@ -850,18 +1060,16 @@ class EducationalSeismicSimulation:
 
             p_timer_str = f"{int(self.seismic_p_elapsed // 60):02d}:{self.seismic_p_elapsed % 60:04.1f}s"
 
-            # Envolvente de intensidad a lo largo de los 60s desde la llegada de la Onda P al Malecón
             if self.seismic_p_elapsed < 18.0:
                 self.quake_intensity = 1.0
             else:
                 decay_t = (self.seismic_p_elapsed - 18.0) / max(1.0, self.quake_duration - 18.0)
                 self.quake_intensity = max(0.0, 1.0 - 0.85 * (decay_t ** 1.25))
 
-            # El sismograma registra exactamente cuando cada frente toca la Estación del IGP en el Malecón
             if self.s_wave_radius >= dist_igp:
                 self.active_wave_stage = 3
                 self.active_wave_name = f"ESTACIÓN IGP MALECÓN: ONDA S — REMESÓN FUERTE | T+{p_timer_str}"
-                self.phase_label = f"SISMO 8.0 Mw — ONDA S REMESÓN FUERTE | CRONÓMETRO: {p_timer_str}"
+                self.phase_label = f"SISMO 8.0 Mw — ONDA S | TIGRES RESUELTOS: {self.resolved_tigers}/{self.target_tigers_to_win}"
                 s_age = max(0.0, self.seismic_p_elapsed - 10.9)
                 packet = 0.62 + 0.38 * math.sin(s_age * 2.8) * math.cos(s_age * 1.5)
                 amp = 0.48 * packet * max(0.18, self.quake_intensity)
@@ -875,12 +1083,12 @@ class EducationalSeismicSimulation:
                     self._play_audio("incoming_call")
                     self._spawn_initial_incidents()
                     self.status_banner = (
-                        "¡ONDA S (ROJA) EN EL MALECÓN! Remesón fuerte registrado por la estación IGP. Despacha unidades 911."
+                        "¡LLAMADAS AL 911! Filtra rumores (1/3) y despacha unidades cuando 3 testigos confirmen ('3/3 TIGRE')."
                     )
             elif self.p_wave_radius >= dist_igp:
                 self.active_wave_stage = 2
                 self.active_wave_name = f"ESTACIÓN IGP MALECÓN: ONDA P — VIBRACIÓN LEVE | T+{p_timer_str}"
-                self.phase_label = f"SISMO 8.0 Mw — ONDA P ALERTA SASPe | CRONÓMETRO: {p_timer_str}"
+                self.phase_label = f"SISMO 8.0 Mw — ONDA P ALERTA SASPe | T+{p_timer_str}"
                 amp = 0.082
                 sig = amp * (0.75 * math.sin(self.quake_elapsed * 46.0) + 0.25 * math.cos(self.quake_elapsed * 62.0))
                 if not self.p_wave_warned:
@@ -890,17 +1098,17 @@ class EducationalSeismicSimulation:
                     if not self.evacuation_order_active:
                         self.order_evacuation_to_parks(play_sound=False)
                     self.status_banner = (
-                        "¡ONDA P (NARANJA) EN EL MALECÓN! Inicia cronómetro del sismo. Vibración leve: evacuar hacia parques."
+                        "¡ONDA P EN EL MALECÓN! Evacuación iniciada hacia parques seguros. Prepárate para llamadas al 911."
                     )
             elif self.noise_wave_radius >= dist_igp:
                 self.active_wave_stage = 1
                 self.active_wave_name = "ESTACIÓN IGP MALECÓN: RUIDO SÍSMICO (SOLO SONIDO)"
-                self.phase_label = "SISMO 8.0 Mw — RUIDO PRECURSOR EN MALECÓN (SIN VIBRACIÓN)"
+                self.phase_label = "SISMO 8.0 Mw — RUIDO PRECURSOR EN MALECÓN"
                 amp = 0.018
                 sig = amp * (math.sin(self.quake_elapsed * 65.0) + 0.5 * math.cos(self.quake_elapsed * 83.0))
             else:
                 self.active_wave_stage = 0
-                self.active_wave_name = "ESTACIÓN IGP MALECÓN: EN ESPERA DE ONDAS (00:00.0s)"
+                self.active_wave_name = "ESTACIÓN IGP MALECÓN: EN ESPERA DE ONDAS"
                 self.phase_label = "RUPTURA MARINA 8.0 Mw — ONDAS VIAJANDO HACIA EL MALECÓN"
                 sig = 0.002 * math.sin(self.quake_elapsed * 12.0)
 
@@ -911,7 +1119,6 @@ class EducationalSeismicSimulation:
                 vol_by_stage = {0: 0.05, 1: 0.22, 2: 0.45, 3: 0.95}
                 self.audio.set_quake_volume(vol_by_stage.get(self.active_wave_stage, 0.2) * max(0.25, self.quake_intensity))
 
-            # Caída de rocas en el acantilado cuando llega Onda P/S
             if self.active_wave_stage >= 2 and self.rng.random() < (0.10 if self.active_wave_stage == 2 else 0.35) and len(self.falling_rocks) < 35:
                 rz = self.rng.uniform(-20.0, 28.0)
                 rx = -17.0 - 0.18 * rz + self.rng.uniform(0.5, 2.2)
@@ -939,16 +1146,17 @@ class EducationalSeismicSimulation:
                 if self.audio is not None and hasattr(self.audio, "stop_quake_rumble"):
                     self.audio.stop_quake_rumble()
 
-                self.phase_label = "POST-SISMO — EVALUACIÓN DE DAÑOS Y RESCATE"
+                self.phase_label = f"POST-SISMO — RESUELVE LAS {self.target_tigers_to_win} EMERGENCIAS CONFIRMADAS"
                 if not self.heli_alert_active:
                     self.trigger_alert_and_helicopters()
                 else:
-                    self.status_banner = "Sismo de 1 minuto finalizado. Continúa atención de emergencias y monitoreo aéreo."
+                    self.status_banner = "Sismo finalizado. Termina de atender las emergencias confirmadas (3/3) para ganar."
 
         elif self.phase == self.PHASE_POST:
             self.tsunami_wave_radius = 0.0
             self.active_wave_stage = 4
             self.active_wave_name = "ESTACIÓN IGP MALECÓN: POST-SISMO (0.00 g)"
+            self.phase_label = f"POST-SISMO — EMERGENCIAS RESUELTAS: {self.resolved_tigers}/{self.target_tigers_to_win}"
             sig = 0.002 * math.sin(self.sim_time * 10.0)
             self.current_pga_g = sig
             self.seismogram_history.append((self.sim_time, sig, 4))
@@ -960,6 +1168,7 @@ class EducationalSeismicSimulation:
             if rock.pos[1] <= ground + 0.12:
                 self.falling_rocks.remove(rock)
 
+        # Movimiento de unidades despachadas
         for u in self.units:
             if not u.is_available and u.target_incident is not None:
                 target = u.target_incident.pos
@@ -968,7 +1177,7 @@ class EducationalSeismicSimulation:
                 dist = float(np.linalg.norm(diff))
                 if dist > 1.35:
                     u.heading = math.atan2(float(diff[0]), float(diff[2]))
-                    u.pos += (diff / dist) * 8.2 * dt
+                    u.pos += (diff / dist) * 9.0 * dt
                     u.pos[1] = self.get_terrain_y(float(u.pos[0]), float(u.pos[2]))
                 else:
                     u.work_timer -= dt
@@ -976,23 +1185,70 @@ class EducationalSeismicSimulation:
                         inc = u.target_incident
                         if inc in self.incidents:
                             self.incidents.remove(inc)
-                            bonus = 250 if u.unit_type == inc.required_unit else 150
+                            exact_unit = (u.unit_type == inc.required_unit)
+                            bonus = 300 if exact_unit else 150
                             self.score += bonus
-                            self.rescued_count += self.rng.randint(4, 9)
+                            self.resolved_tigers += 1
+                            self.rescued_count += self.rng.randint(5, 10)
                             self._play_audio("resolved")
-                            self.status_banner = f"EMERGENCIA RESUELTA (+{bonus} pts): {inc.title}."
+                            unit_msg = "unidad especializada exacta" if exact_unit else "apoyo general"
+                            self.status_banner = (
+                                f"EMERGENCIA RESUELTA (+{bonus} pts, {unit_msg}): {inc.title} "
+                                f"[{self.resolved_tigers}/{self.target_tigers_to_win}]."
+                            )
                         u.target_incident = None
                         u.is_available = True
                         self.selected_incident = self.incidents[0] if self.incidents else None
 
+        # Llegada progresiva de testigos ("Tres personas hacen un tigre") y temporizadores de incidentes
         for inc in list(self.incidents):
             inc.timer -= dt
-            if inc.timer <= 15.0 and not inc.tiger_formed:
-                inc.tiger_formed = True
-                self._play_audio("tiger_alert")
+            if inc.is_real_emergency and inc.report_count < 3:
+                inc.next_report_in -= dt
+                if inc.next_report_in <= 0.0:
+                    inc.report_count += 1
+                    inc.next_report_in = 5.5
+                    inc.context_hint = self._build_context_hint(inc.disaster_kind, inc.report_count, True)
+                    if inc.report_count >= 3:
+                        inc.tiger_formed = True
+                        self._play_audio("tiger_alert")
+                        self.status_banner = (
+                            f"¡3/3 TIGRE CONFIRMADO! 3 testigos reportan '{inc.title}'. ¡Despacha la unidad requerida!"
+                        )
+                    else:
+                        self._play_audio("incoming_call")
+
             if inc.timer <= 0.0:
                 self.incidents.remove(inc)
-                self._play_audio("error_buzz")
-                self.status_banner = f"ALERTA CRÍTICA VENCIDA: {inc.title}."
+                if inc.is_real_emergency:
+                    self.missed_tigers += 1
+                    self.credibility = max(0, self.credibility - 45)
+                    self._play_audio("error_buzz")
+                    self.status_banner = (
+                        f"¡EMERGENCIA REAL NO ATENDIDA! {inc.title} colapsó. Credibilidad: {self.credibility}%."
+                    )
+                else:
+                    self.status_banner = f"Rumor '{inc.title}' descartado automáticamente tras no recibir más testigos."
                 if self.selected_incident == inc:
                     self.selected_incident = self.incidents[0] if self.incidents else None
+
+        # Evaluar Condiciones de Victoria y Derrota
+        if self.credibility <= 0 or self.missed_tigers >= 2:
+            self._finish_game(
+                False,
+                "DERROTA — MIRAFLORES EN EMERGENCIA CRÍTICA",
+                f"Se perdieron {self.missed_tigers} emergencias reales o la credibilidad 911 cayó a {self.credibility}%.",
+            )
+            return
+
+        if self.incidents_spawned and self.resolved_tigers >= self.target_tigers_to_win:
+            if not self.evacuation_order_active:
+                self.order_evacuation_to_parks(play_sound=False)
+            time_bonus = int(self.game_time_remaining) * 5
+            self.score += time_bonus
+            self._finish_game(
+                True,
+                "¡VICTORIA! — CENTRAL 911 MIRAFLORES TRIUNFA",
+                f"Confirmaste y resolviste las {self.resolved_tigers}/{self.target_tigers_to_win} emergencias reales "
+                f"filtrando rumores ('Tres personas hacen un tigre'). Bono tiempo: +{time_bonus} pts.",
+            )
