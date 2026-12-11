@@ -1,0 +1,39 @@
+{
+  "center_lat": -12.1219,
+  "center_lon": -77.0303,
+  "district": "Miraflores 3D: Parque Kennedy, Malecón y Costa Verde",
+  "roads": [
+    {"name": "Av. José Larco", "points": [[1.4, -2.5], [1.4, 21.5]], "width": 1.6},
+    {"name": "Av. Diagonal", "points": [[-2.2, -2.0], [-16.5, 19.0]], "width": 1.4},
+    {"name": "Av. José Pardo", "points": [[-24.0, -4.2], [-1.0, -4.2]], "width": 1.6},
+    {"name": "Av. Oscar R. Benavides", "points": [[1.0, -4.2], [24.0, -4.2]], "width": 1.5},
+    {"name": "Av. Arequipa", "points": [[-1.6, -24.0], [-1.6, -4.2]], "width": 1.6},
+    {"name": "Calle Schell", "points": [[-11.0, 4.8], [18.0, 4.8]], "width": 1.0},
+    {"name": "Calle Esperanza", "points": [[1.4, 1.5], [16.0, 1.5]], "width": 0.9},
+    {"name": "Pasaje San Ramón (Calle de las Pizzas)", "points": [[-4.8, 0.5], [-2.5, 3.8]], "width": 0.85},
+    {"name": "Av. Alfredo Benavides", "points": [[-16.0, 10.5], [24.0, 10.5]], "width": 1.5},
+    {"name": "Malecón de la Reserva / Cisneros", "points": [[-24.0, 21.5], [24.0, 21.5]], "width": 1.4},
+    {"name": "Circuito de Playas (Costa Verde)", "points": [[-28.0, 28.5], [28.0, 28.5]], "width": 1.8}
+  ],
+  "parks": [
+    {"name": "Parque Kennedy (Zona Segura S)", "x": -0.6, "z": 1.2, "w": 3.6, "d": 5.2},
+    {"name": "Parque 7 de Junio (Anfiteatro)", "x": -1.4, "z": -2.2, "w": 2.8, "d": 2.2},
+    {"name": "Parque Chino de Miraflores", "x": -11.5, "z": 20.2, "w": 4.2, "d": 3.2},
+    {"name": "Parque Raimondi / Faro", "x": 11.5, "z": 20.2, "w": 4.4, "d": 3.2}
+  ],
+  "landmarks": [
+    {"name": "Iglesia Virgen Milagrosa", "x": 0.3, "z": -1.2, "w": 1.6, "h": 3.6, "d": 2.1, "type": "church"},
+    {"name": "Palacio Municipal de Miraflores", "x": -2.2, "z": -0.5, "w": 1.5, "h": 2.4, "d": 1.7, "type": "civic"},
+    {"name": "Óvalo de Miraflores", "x": -0.4, "z": -4.2, "w": 2.1, "h": 4.8, "d": 2.1, "type": "commercial"},
+    {"name": "Calle de las Pizzas / Diagonal", "x": -5.4, "z": 2.2, "w": 1.9, "h": 2.8, "d": 2.4, "type": "commercial"},
+    {"name": "Centro Cultural Ricardo Palma", "x": 3.2, "z": 3.4, "w": 1.8, "h": 3.2, "d": 1.9, "type": "civic"},
+    {"name": "Edificio Av. Larco / Schell", "x": 3.4, "z": 5.8, "w": 2.1, "h": 6.0, "d": 2.0, "type": "tower"},
+    {"name": "Edificio Av. José Pardo Cdra. 2", "x": -8.2, "z": -2.2, "w": 2.2, "h": 5.5, "d": 1.9, "type": "tower"},
+    {"name": "Torre Av. Benavides / Larco", "x": 3.5, "z": 10.5, "w": 2.3, "h": 6.6, "d": 2.2, "type": "tower"},
+    {"name": "Mirador Malecón / Larcomar", "x": 2.8, "z": 19.6, "w": 2.6, "h": 5.8, "d": 2.2, "type": "tower"},
+    {"name": "Glorieta Parque Chino", "x": -11.5, "z": 20.6, "w": 1.5, "h": 2.2, "d": 1.5, "type": "pagoda"},
+    {"name": "Faro La Marina", "x": 11.8, "z": 20.5, "w": 0.95, "h": 5.4, "d": 0.95, "type": "lighthouse"},
+    {"name": "Clínica / Posta Miraflores", "x": -9.5, "z": 12.5, "w": 2.4, "h": 4.2, "d": 2.1, "type": "hospital"},
+    {"name": "Estación Bomberos Miraflores 28", "x": -7.5, "z": -6.8, "w": 2.2, "h": 2.8, "d": 2.0, "type": "firestation"}
+  ]
+}
