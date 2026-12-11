@@ -187,9 +187,9 @@ class EducationalHUD:
 
     def _draw_seismogram_panel(self, surf: pygame.Surface, sim) -> None:
         box_w = 454
-        box_h = 172
-        box_x = self.width - box_w - 14
-        box_y = self.height - box_h - 76
+        box_h = 170
+        box_x = 14
+        box_y = self.height - box_h - 68
         rect = pygame.Rect(box_x, box_y, box_w, box_h)
 
         bg = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
@@ -356,7 +356,7 @@ class EducationalHUD:
             sub_col = (130, 255, 175)
 
         badge_w = self.font_micro.size(badge_txt)[0] + 14
-        badge_rect = pygame.Rect(rect.x + 8, rect.y + 6, badge_w, 20)
+        badge_rect = pygame.Rect(rect.x + 8, rect.y + 4, badge_w, 20)
         pygame.draw.rect(surf, badge_bg, badge_rect, border_radius=5)
         pygame.draw.rect(surf, badge_bd, badge_rect, width=1, border_radius=5)
         self._draw_text(surf, self.font_micro, badge_txt, badge_fg, (badge_rect.x + 7, badge_rect.y + 1), shadow=True)
@@ -364,7 +364,7 @@ class EducationalHUD:
         timer_txt = f"{int(max(0, inc.timer))}s"
         tw = self.font_body.size(timer_txt)[0]
         timer_col = (255, 130, 120) if inc.timer <= 20 else (210, 228, 248)
-        self._draw_text(surf, self.font_body, timer_txt, timer_col, (rect.right - tw - 10, rect.y + 6), shadow=True)
+        self._draw_text(surf, self.font_body, timer_txt, timer_col, (rect.right - tw - 10, rect.y + 4), shadow=True)
 
         title_line = f"#{idx + 1} {inc.title}"
         self._draw_text(
@@ -372,7 +372,7 @@ class EducationalHUD:
             self.font_body,
             title_line,
             (250, 252, 255),
-            (rect.x + 10, rect.y + 28),
+            (rect.x + 10, rect.y + 25),
             shadow=True,
             max_width=rect.width - 20,
         )
@@ -381,15 +381,15 @@ class EducationalHUD:
             self.font_small,
             sub_txt,
             sub_col,
-            (rect.x + 10, rect.y + 48),
+            (rect.x + 10, rect.y + 45),
             max_width=rect.width - 20,
         )
 
-    def _draw_left_panel(self, surf: pygame.Surface, sim) -> None:
-        panel_x = 14
-        panel_y = 60
+    def _draw_central_panel(self, surf: pygame.Surface, sim) -> None:
         panel_w = 430
-        panel_h = max(480, self.height - 130)
+        panel_x = self.width - panel_w - 14
+        panel_y = 110
+        panel_h = max(440, self.height - panel_y - 68)
         panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
 
         p_surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
@@ -398,14 +398,14 @@ class EducationalHUD:
         surf.blit(p_surf, panel_rect.topleft)
 
         # Cabecera principal
-        hdr_band = pygame.Rect(panel_x + 2, panel_y + 2, panel_w - 4, 34)
+        hdr_band = pygame.Rect(panel_x + 2, panel_y + 2, panel_w - 4, 30)
         pygame.draw.rect(surf, (18, 34, 58, 255), hdr_band, border_top_left_radius=8, border_top_right_radius=8)
         self._draw_text(
             surf,
             self.font_panel_hdr,
             "CENTRAL 911 — 3 PERSONAS HACEN UN TIGRE",
             (140, 222, 255),
-            (panel_x + 12, panel_y + 7),
+            (panel_x + 12, panel_y + 5),
             shadow=True,
             max_width=panel_w - 24,
         )
@@ -413,7 +413,7 @@ class EducationalHUD:
         # Fila rápida: Evacuación + Helicópteros (sin botones Ortofoto I/J/K/L)
         inner_x = panel_x + 12
         inner_w = panel_w - 24  # 406px
-        evac_btn = pygame.Rect(inner_x, panel_y + 42, 228, 30)
+        evac_btn = pygame.Rect(inner_x, panel_y + 36, 228, 28)
         evac_on = getattr(sim, "evacuation_order_active", False)
         self._draw_crisp_button(
             surf,
@@ -425,27 +425,29 @@ class EducationalHUD:
         )
         self.buttons.append((evac_btn, "EVAC_PARKS"))
 
-        heli_btn = pygame.Rect(evac_btn.right + 8, panel_y + 42, inner_w - 236, 30)
+        heli_btn = pygame.Rect(evac_btn.right + 8, panel_y + 36, inner_w - 236, 28)
         heli_active = getattr(sim, "heli_alert_active", False)
+        is_post = getattr(sim, "phase", "") == getattr(sim, "PHASE_POST", "POST_SISMO_TSUNAMI")
+        heli_lbl = "HELICÓPTEROS [V]" if heli_active else ("DESPEGAR HELIS [V]" if is_post else "HELIS EN BASE [V]")
         self._draw_crisp_button(
             surf,
             heli_btn,
-            "HELICÓPTEROS [V]" if heli_active else "ACTIVAR HELIS [V]",
-            (20, 120, 165) if heli_active else (158, 64, 28),
-            (155, 235, 255) if heli_active else (255, 185, 145),
+            heli_lbl,
+            (20, 120, 165) if heli_active else ((158, 64, 28) if is_post else (42, 56, 78)),
+            (155, 235, 255) if heli_active else ((255, 185, 145) if is_post else (130, 165, 205)),
             font=self.font_micro,
         )
         self.buttons.append((heli_btn, "ALERT_HELI"))
 
         # Reservar espacio inferior fijo para PASO 2 y PASO 3 -> cero superposición
-        step3_h = 138  # 20 hdr + 3*36 btns + 10
-        step2_h = 144  # 20 hdr + 76 detail + 6 + 36 btns + 6
-        panel_bottom = panel_y + panel_h - 8
+        step3_h = 130  # 18 hdr + 3*34 btns + 2*3 gaps + 4
+        step2_h = 136  # 18 hdr + 74 detail + 5 + 34 btns + 5
+        panel_bottom = panel_y + panel_h - 6
         step3_y = panel_bottom - step3_h
         step2_y = step3_y - step2_h - 6
 
         # PASO 1 — BANDEJA DE REPORTES ENTRANTES
-        step1_hdr_y = panel_y + 78
+        step1_hdr_y = panel_y + 68
         self._draw_text(
             surf,
             self.font_micro,
@@ -456,10 +458,10 @@ class EducationalHUD:
             max_width=inner_w - 72,
         )
 
-        cards_top = step1_hdr_y + 22
-        avail_cards_h = max(72, step2_y - cards_top - 6)
-        card_h = 72
-        card_gap = 6
+        cards_top = step1_hdr_y + 20
+        avail_cards_h = max(66, step2_y - cards_top - 6)
+        card_h = 66
+        card_gap = 5
         max_visible = max(1, (avail_cards_h + card_gap) // (card_h + card_gap))
 
         total_inc = len(sim.incidents)
@@ -505,7 +507,7 @@ class EducationalHUD:
         )
 
         sel = sim.selected_incident
-        detail_rect = pygame.Rect(inner_x, step2_y + 20, inner_w, 76)
+        detail_rect = pygame.Rect(inner_x, step2_y + 19, inner_w, 74)
         if sel is None:
             pygame.draw.rect(surf, self.BG_DARK, detail_rect, border_radius=8)
             pygame.draw.rect(surf, (75, 105, 145), detail_rect, width=1, border_radius=8)
@@ -514,7 +516,7 @@ class EducationalHUD:
                 self.font_small,
                 "Selecciona un reporte en el Paso 1 para inspeccionar.",
                 (195, 215, 235),
-                (detail_rect.x + 12, detail_rect.y + 28),
+                (detail_rect.x + 12, detail_rect.y + 27),
             )
         else:
             rep = getattr(sel, "report_count", 1)
@@ -528,7 +530,7 @@ class EducationalHUD:
                 self.font_body,
                 sel.title,
                 (250, 252, 255),
-                (detail_rect.x + 10, detail_rect.y + 6),
+                (detail_rect.x + 10, detail_rect.y + 5),
                 shadow=True,
                 max_width=detail_rect.width - 20,
             )
@@ -541,7 +543,7 @@ class EducationalHUD:
                 self.font_body,
                 f"{sel.zone}  |  {status_desc}",
                 st_col,
-                (detail_rect.x + 10, detail_rect.y + 27),
+                (detail_rect.x + 10, detail_rect.y + 26),
                 max_width=detail_rect.width - 20,
             )
             hint = getattr(sel, "context_hint", "") or "Inspeccionando llamadas de ciudadanos..."
@@ -550,13 +552,13 @@ class EducationalHUD:
                 self.font_small,
                 hint,
                 (215, 236, 255),
-                (detail_rect.x + 10, detail_rect.y + 49),
+                (detail_rect.x + 10, detail_rect.y + 47),
                 max_width=detail_rect.width - 20,
             )
 
-        btn_y = detail_rect.bottom + 6
-        ver_btn = pygame.Rect(inner_x, btn_y, 214, 36)
-        dis_btn = pygame.Rect(ver_btn.right + 8, btn_y, inner_w - 222, 36)
+        btn_y = detail_rect.bottom + 5
+        ver_btn = pygame.Rect(inner_x, btn_y, 214, 34)
+        dis_btn = pygame.Rect(ver_btn.right + 8, btn_y, inner_w - 222, 34)
         self._draw_crisp_button(
             surf,
             ver_btn,
@@ -591,7 +593,7 @@ class EducationalHUD:
             ("[2] Ambulancia SAMU (Derrumbe)", 2, (28, 124, 86), (140, 235, 195)),
             ("[3] Serenazgo / PNP (Malecón)", 3, (26, 88, 175), (140, 205, 255)),
         ]
-        dy = step3_y + 20
+        dy = step3_y + 19
         for label, utype, col, bcol in dispatch_btns:
             brect = pygame.Rect(inner_x, dy, inner_w, 34)
             if not is_confirmed_sel:
@@ -636,7 +638,7 @@ class EducationalHUD:
                     align_left=True,
                 )
             self.buttons.append((brect, f"DISPATCH_{utype}"))
-            dy += 38
+            dy += 37
 
     def draw(self, sim, view: np.ndarray, proj: np.ndarray, cam_dist: float) -> pygame.Surface:
         if self._hud_surface.get_size() != (self.width, self.height):
@@ -688,8 +690,22 @@ class EducationalHUD:
                     border_color=b_col,
                 )
 
-        # 2. Helicópteros
-        for h in getattr(sim, "helicopters", []):
+        # 2. Helipuerto y Helicópteros
+        helipad_c = getattr(sim, "helipad_center", None)
+        helis = getattr(sim, "helicopters", [])
+        if helipad_c is not None:
+            pad_sc = self._project_to_screen(helipad_c + np.array([0.0, 2.2, 0.0], dtype=np.float32), view, proj)
+            if pad_sc is not None:
+                any_active = any(h.active for h in helis)
+                pad_txt = "HELIPUERTO ESTE — BASE AÉREA" if any_active else "BASE AÉREA (HELIS EN ESPERA POST-SISMO)"
+                self._draw_pill_label(
+                    surf,
+                    pad_txt,
+                    pad_sc,
+                    bg_color=self.BG_DARK,
+                    border_color=(245, 200, 65) if not any_active else (95, 220, 255),
+                )
+        for h in helis:
             if h.active:
                 hsc = self._project_to_screen(h.pos + np.array([0.0, 1.5, 0.0], dtype=np.float32), view, proj)
                 if hsc is not None:
@@ -765,11 +781,11 @@ class EducationalHUD:
                 max_width=avail_phase_w,
             )
 
-        # Cronómetro sísmico desde Onda P en Estación IGP
+        # Cronómetro sísmico desde Onda P en Estación IGP (arriba a la derecha, sobre Central 911)
         p_elapsed = getattr(sim, "seismic_p_elapsed", 0.0)
         p_warned = getattr(sim, "p_wave_warned", False)
-        timer_w = 326
-        timer_rect = pygame.Rect(self.width - timer_w - 14, 60, timer_w, 52)
+        timer_w = 430
+        timer_rect = pygame.Rect(self.width - timer_w - 14, 58, timer_w, 46)
         tsurf = pygame.Surface((timer_rect.width, timer_rect.height), pygame.SRCALPHA)
         t_bg = (40, 12, 16, 252) if getattr(sim, "active_wave_stage", 0) == 3 else self.BG_DARK
         t_bd = (255, 90, 85) if getattr(sim, "active_wave_stage", 0) == 3 else ((255, 165, 55) if p_warned else (90, 175, 235))
@@ -778,17 +794,17 @@ class EducationalHUD:
         mins = int(p_elapsed // 60)
         secs = p_elapsed % 60.0
         state_suffix = "EN CURSO" if (p_warned and getattr(sim, "phase", "") == getattr(sim, "PHASE_QUAKE", "")) else ("FINALIZADO" if p_warned else "ESPERANDO")
-        self._draw_text(tsurf, self.font_micro, "DURACIÓN SISMO (DESDE ONDA P IGP):", (215, 232, 248), (12, 5))
-        self._draw_text(tsurf, self.font_panel_hdr, f"{mins:02d}:{secs:05.2f} / 01:00.00 [{state_suffix}]", t_bd, (12, 24), shadow=True)
+        self._draw_text(tsurf, self.font_micro, "DURACIÓN SISMO (DESDE ONDA P IGP):", (215, 232, 248), (12, 3))
+        self._draw_text(tsurf, self.font_panel_hdr, f"{mins:02d}:{secs:05.2f} / 01:00.00 [{state_suffix}]", t_bd, (12, 20), shadow=True)
         surf.blit(tsurf, timer_rect.topleft)
 
-        # Banner de Orden de Evacuación (entre panel izquierdo y cronómetro derecho)
+        # Banner de Orden de Evacuación (espacio libre izquierdo/superior)
         if getattr(sim, "evacuation_order_active", False):
-            left_bound = 456 if not self.panel_hidden else 14
-            right_bound = timer_rect.x - 12
+            left_bound = 14
+            right_bound = timer_rect.x - 14
             evac_w = min(560, max(240, right_bound - left_bound))
             evac_x = left_bound + max(0, (right_bound - left_bound - evac_w) // 2)
-            evac_rect = pygame.Rect(evac_x, 60, evac_w, 36)
+            evac_rect = pygame.Rect(evac_x, 58, evac_w, 36)
             esurf = pygame.Surface((evac_rect.width, evac_rect.height), pygame.SRCALPHA)
             pygame.draw.rect(esurf, (16, 118, 64, 252), esurf.get_rect(), border_radius=8)
             pygame.draw.rect(esurf, (150, 255, 190), esurf.get_rect(), width=2, border_radius=8)
@@ -805,16 +821,16 @@ class EducationalHUD:
             )
             surf.blit(esurf, evac_rect.topleft)
 
-        # 5. Panel lateral de Central 911
+        # 5. Panel lateral derecho de Central 911
         if not self.panel_hidden:
-            self._draw_left_panel(surf, sim)
+            self._draw_central_panel(surf, sim)
 
-        # 6. Sismograma Educativo
+        # 6. Sismograma Educativo (esquina inferior izquierda)
         self._draw_seismogram_panel(surf, sim)
 
         # 7. Banner inferior
-        bot_h = 60
-        bot_rect = pygame.Rect(14, self.height - bot_h - 10, self.width - 28, bot_h)
+        bot_h = 54
+        bot_rect = pygame.Rect(14, self.height - bot_h - 8, self.width - 28, bot_h)
         b_surf = pygame.Surface((bot_rect.width, bot_rect.height), pygame.SRCALPHA)
         pygame.draw.rect(b_surf, self.BG_DARK, b_surf.get_rect(), border_radius=8)
         pygame.draw.rect(b_surf, (85, 165, 235, 230), b_surf.get_rect(), width=2, border_radius=8)
@@ -829,7 +845,7 @@ class EducationalHUD:
             self.font_micro,
             controls_txt,
             (215, 230, 248),
-            (26, bot_rect.y + 7),
+            (26, bot_rect.y + 6),
             max_width=bot_rect.width - 24,
         )
 
@@ -839,7 +855,7 @@ class EducationalHUD:
             self.font_sub,
             f"> {banner}",
             (135, 248, 188),
-            (26, bot_rect.y + 30),
+            (26, bot_rect.y + 27),
             shadow=True,
             max_width=bot_rect.width - 24,
         )

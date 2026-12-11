@@ -20,6 +20,7 @@ class SeismicAudioEngine:
             pygame.mixer.pre_init(frequency=sample_rate, size=-16, channels=2, buffer=512)
             pygame.mixer.init()
             pygame.mixer.set_num_channels(8)
+            pygame.mixer.set_reserved(2)
             self.enabled = True
             self.rumble_channel = pygame.mixer.Channel(0)
             self.alert_channel = pygame.mixer.Channel(1)
@@ -130,6 +131,39 @@ class SeismicAudioEngine:
         t_clk = np.linspace(0, dur_clk, int(sr * dur_clk), endpoint=False, dtype=np.float32)
         clk_wave = np.sin(2.0 * np.pi * 1050.0 * t_clk) * np.exp(-t_clk * 65.0) * 0.32
         self.sounds["ui_click"] = self._to_sound(clk_wave)
+
+        # 11. Sirena de Bomberos ("siren_fire": barrido wail 380->820->380 Hz + corneta neumática)
+        dur_fire = 2.2
+        t_fire = np.linspace(0, dur_fire, int(sr * dur_fire), endpoint=False, dtype=np.float32)
+        f_wail = 600.0 - 220.0 * np.cos(2.0 * np.pi * t_fire / dur_fire)
+        ph_wail = np.cumsum(2.0 * np.pi * f_wail / sr)
+        wail = 0.58 * np.sin(ph_wail) + 0.28 * np.sin(2.0 * ph_wail) + 0.14 * np.sin(3.0 * ph_wail)
+        horn_env = np.where(t_fire < 0.28, 1.0, 0.0) * np.exp(-np.maximum(0.0, t_fire - 0.18) * 14.0)
+        horn = (
+            0.55 * np.sin(2.0 * np.pi * 311.13 * t_fire)
+            + 0.45 * np.sin(2.0 * np.pi * 369.99 * t_fire)
+            + 0.25 * np.sin(2.0 * np.pi * 622.25 * t_fire)
+        ) * horn_env
+        fire_mix = (0.78 * wail + 0.45 * horn) * self._env_adsr(len(t_fire), 0.03, 0.22) * 0.56
+        self.sounds["siren_fire"] = self._to_sound(fire_mix)
+
+        # 12. Sirena de Policía / Serenazgo ("siren_police": bitonal rápido 680/920 Hz cada 0.22s)
+        dur_pol = 2.0
+        t_pol = np.linspace(0, dur_pol, int(sr * dur_pol), endpoint=False, dtype=np.float32)
+        pol_step = np.floor(t_pol / 0.22).astype(np.int32)
+        f_pol = np.where((pol_step % 2) == 0, 680.0, 920.0)
+        ph_pol = np.cumsum(2.0 * np.pi * f_pol / sr)
+        pol_wave = 0.62 * np.sin(ph_pol) + 0.26 * np.sin(2.0 * ph_pol) + 0.12 * np.sin(3.0 * ph_pol)
+        self.sounds["siren_police"] = self._to_sound(pol_wave * self._env_adsr(len(t_pol), 0.02, 0.16) * 0.52)
+
+        # 13. Sirena de Ambulancia SAMU ("siren_ambulance": yelp rápido 550<->980 Hz a 3.5 Hz)
+        dur_amb = 2.0
+        t_amb = np.linspace(0, dur_amb, int(sr * dur_amb), endpoint=False, dtype=np.float32)
+        tri_mod = 2.0 * np.abs(2.0 * ((t_amb * 3.5) % 1.0) - 1.0) - 1.0
+        f_amb = 765.0 + 215.0 * tri_mod
+        ph_amb = np.cumsum(2.0 * np.pi * f_amb / sr)
+        amb_wave = 0.62 * np.sin(ph_amb) + 0.26 * np.sin(2.0 * ph_amb) + 0.10 * np.sin(3.0 * ph_amb)
+        self.sounds["siren_ambulance"] = self._to_sound(amb_wave * self._env_adsr(len(t_amb), 0.02, 0.16) * 0.52)
 
     def start_quake_rumble(self) -> None:
         if self.enabled and self.rumble_channel and "quake_rumble" in self.sounds:

@@ -358,102 +358,120 @@ class EducationalSeismicSimulation:
             pz = self.rng.uniform(-2.2, 3.6)
             if not self._is_inside_building(px, pz):
                 return np.array([px, self.get_terrain_y(px, pz), pz], dtype=np.float32)
-        return np.array([-0.8, self.get_terrain_y(-0.8, 1.4), 1.4], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_malecon(self) -> np.ndarray:
-        for _ in range(25):
-            mz = self.rng.uniform(-22.0, 26.0)
+        for _ in range(30):
+            mz = self.rng.uniform(-44.0, 42.0)
             coast_x = -17.0 - 0.18 * mz
-            mx = coast_x + self.rng.uniform(2.8, 5.2)
+            mx = coast_x + self.rng.uniform(3.0, 5.8)
             if not self._is_inside_building(mx, mz):
                 return np.array([mx, self.get_terrain_y(mx, mz), mz], dtype=np.float32)
-        return np.array([-13.5, self.get_terrain_y(-13.5, 4.5), 4.5], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_larco(self) -> np.ndarray:
         for _ in range(25):
-            lz = self.rng.uniform(-4.0, 26.0)
-            lx = 2.2 + self.rng.uniform(-1.05, 1.05)
+            lz = self.rng.uniform(-6.0, 32.0)
+            lx = 2.2 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(lx, lz):
                 return np.array([lx, self.get_terrain_y(lx, lz), lz], dtype=np.float32)
-        return np.array([2.2, self.get_terrain_y(2.2, 10.0), 10.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_benavides(self) -> np.ndarray:
         for _ in range(25):
-            bx = self.rng.uniform(-2.0, 26.0)
-            bz = 5.0 + self.rng.uniform(-1.05, 1.05)
+            bx = self.rng.uniform(-4.0, 42.0)
+            bz = 5.0 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(bx, bz):
                 return np.array([bx, self.get_terrain_y(bx, bz), bz], dtype=np.float32)
-        return np.array([10.0, self.get_terrain_y(10.0, 5.0), 5.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_pardo(self) -> np.ndarray:
         for _ in range(25):
-            px = self.rng.uniform(-14.0, -1.5)
-            pz = -1.5 + self.rng.uniform(-1.0, 1.0)
+            px = self.rng.uniform(-14.5, -1.0)
+            pz = -1.5 + self.rng.uniform(-1.05, 1.05)
             if not self._is_inside_building(px, pz):
                 return np.array([px, self.get_terrain_y(px, pz), pz], dtype=np.float32)
-        return np.array([-7.0, self.get_terrain_y(-7.0, -1.5), -1.5], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_arequipa(self) -> np.ndarray:
         for _ in range(25):
-            az = self.rng.uniform(-34.0, -2.5)
-            ax = -1.2 + self.rng.uniform(-1.05, 1.05)
+            az = self.rng.uniform(-46.0, -2.5)
+            ax = -1.2 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(ax, az):
                 return np.array([ax, self.get_terrain_y(ax, az), az], dtype=np.float32)
-        return np.array([-1.2, self.get_terrain_y(-1.2, -16.0), -16.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_espinar(self) -> np.ndarray:
         for _ in range(25):
-            ez = self.rng.uniform(-28.0, -2.0)
-            ex = -8.2 + self.rng.uniform(-1.0, 1.0)
+            ez = self.rng.uniform(-42.0, -2.0)
+            ex = -8.2 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(ex, ez):
                 return np.array([ex, self.get_terrain_y(ex, ez), ez], dtype=np.float32)
-        return np.array([-8.2, self.get_terrain_y(-8.2, -14.0), -14.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_angamos(self) -> np.ndarray:
         for _ in range(25):
-            ax = self.rng.uniform(-14.5, 28.0)
-            az = -14.5 + self.rng.uniform(-1.05, 1.05)
+            ax = self.rng.uniform(-14.5, 42.0)
+            az = -14.5 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(ax, az):
                 return np.array([ax, self.get_terrain_y(ax, az), az], dtype=np.float32)
-        return np.array([6.0, self.get_terrain_y(6.0, -14.5), -14.5], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_ricardo_palma(self) -> np.ndarray:
         for _ in range(25):
-            rx = self.rng.uniform(-1.5, 28.0)
-            rz = -2.2 + self.rng.uniform(-1.0, 1.0)
+            rx = self.rng.uniform(-2.0, 40.0)
+            rz = -2.2 + self.rng.uniform(-1.05, 1.05)
             if not self._is_inside_building(rx, rz):
                 return np.array([rx, self.get_terrain_y(rx, rz), rz], dtype=np.float32)
-        return np.array([12.0, self.get_terrain_y(12.0, -2.2), -2.2], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_28_julio(self) -> np.ndarray:
         for _ in range(25):
-            jx = self.rng.uniform(-15.5, 26.0)
-            jz = 12.2 + self.rng.uniform(-1.05, 1.05)
+            jx = self.rng.uniform(-14.5, 42.0)
+            jz = 12.2 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(jx, jz):
                 return np.array([jx, self.get_terrain_y(jx, jz), jz], dtype=np.float32)
-        return np.array([4.0, self.get_terrain_y(4.0, 12.2), 12.2], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_reducto(self) -> np.ndarray:
         for _ in range(25):
-            rz = self.rng.uniform(-24.0, 26.0)
-            rx = 16.5 + self.rng.uniform(-1.05, 1.05)
+            rz = self.rng.uniform(-36.0, 36.0)
+            rx = 16.5 + self.rng.uniform(-1.1, 1.1)
             if not self._is_inside_building(rx, rz):
                 return np.array([rx, self.get_terrain_y(rx, rz), rz], dtype=np.float32)
-        return np.array([16.5, self.get_terrain_y(16.5, 4.0), 4.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_av_armendariz(self) -> np.ndarray:
-        for _ in range(25):
-            az = self.rng.uniform(14.0, 34.0)
-            ax = -9.5 + self.rng.uniform(-1.05, 1.05)
+        for _ in range(30):
+            az = self.rng.uniform(18.0, 44.0)
+            coast_x = -17.0 - 0.18 * az
+            ax = self.rng.uniform(coast_x + 3.0, 18.0)
             if not self._is_inside_building(ax, az):
                 return np.array([ax, self.get_terrain_y(ax, az), az], dtype=np.float32)
-        return np.array([-9.5, self.get_terrain_y(-9.5, 22.0), 22.0], dtype=np.float32)
+        return self._random_point_in_city_grid()
+
+    def _random_point_in_ovalo_gutierrez(self) -> np.ndarray:
+        for _ in range(30):
+            gz = self.rng.uniform(-48.0, -24.0)
+            coast_x = -17.0 - 0.18 * gz
+            gx = self.rng.uniform(coast_x + 3.0, 12.0)
+            if not self._is_inside_building(gx, gz):
+                return np.array([gx, self.get_terrain_y(gx, gz), gz], dtype=np.float32)
+        return self._random_point_in_city_grid()
+
+    def _random_point_in_reducto_aurora(self) -> np.ndarray:
+        for _ in range(30):
+            gz = self.rng.uniform(-36.0, 36.0)
+            gx = self.rng.uniform(16.0, 42.0)
+            if not self._is_inside_building(gx, gz):
+                return np.array([gx, self.get_terrain_y(gx, gz), gz], dtype=np.float32)
+        return self._random_point_in_city_grid()
 
     def _random_point_in_city_grid(self) -> np.ndarray:
-        for _ in range(35):
-            gz = self.rng.uniform(-36.0, 34.0)
+        for _ in range(50):
+            gz = self.rng.uniform(-48.0, 44.0)
             coast_x = -17.0 - 0.18 * gz
-            gx = self.rng.uniform(coast_x + 3.2, 34.0)
+            gx = self.rng.uniform(coast_x + 3.0, 42.0)
             if not self._is_inside_building(gx, gz):
                 return np.array([gx, self.get_terrain_y(gx, gz), gz], dtype=np.float32)
         return np.array([2.2, self.get_terrain_y(2.2, 4.0), 4.0], dtype=np.float32)
@@ -472,6 +490,8 @@ class EducationalSeismicSimulation:
             "AV_28_JULIO": self._random_point_in_av_28_julio,
             "AV_REDUCTO": self._random_point_in_av_reducto,
             "AV_ARMENDARIZ": self._random_point_in_av_armendariz,
+            "OVALO_GUTIERREZ": self._random_point_in_ovalo_gutierrez,
+            "REDUCTO_AURORA": self._random_point_in_reducto_aurora,
             "CIUDAD_GENERAL": self._random_point_in_city_grid,
         }
         fn = dispatch.get(zone, self._random_point_in_city_grid)
@@ -490,19 +510,21 @@ class EducationalSeismicSimulation:
             [0.32, 0.90, 0.92],
         ]
         zone_counts = [
-            ("PARQUE_KENNEDY", 22),
-            ("MALECON", 26),
-            ("AV_LARCO", 24),
-            ("AV_BENAVIDES", 22),
-            ("AV_PARDO", 18),
-            ("AV_AREQUIPA", 20),
-            ("AV_ESPINAR", 16),
+            ("PARQUE_KENNEDY", 14),
+            ("MALECON", 30),
+            ("AV_LARCO", 16),
+            ("AV_BENAVIDES", 18),
+            ("AV_PARDO", 14),
+            ("AV_AREQUIPA", 18),
+            ("AV_ESPINAR", 18),
             ("AV_ANGAMOS", 20),
-            ("AV_RICARDO_PALMA", 16),
-            ("AV_28_JULIO", 18),
+            ("AV_RICARDO_PALMA", 14),
+            ("AV_28_JULIO", 16),
             ("AV_REDUCTO", 18),
-            ("AV_ARMENDARIZ", 14),
-            ("CIUDAD_GENERAL", 66),
+            ("AV_ARMENDARIZ", 20),
+            ("OVALO_GUTIERREZ", 22),
+            ("REDUCTO_AURORA", 26),
+            ("CIUDAD_GENERAL", 36),
         ]
         idx = 0
         for zone_name, count in zone_counts:
@@ -574,9 +596,10 @@ class EducationalSeismicSimulation:
                 idx += 1
 
     def _init_helicopters(self) -> None:
-        base1 = np.array([-8.0, 13.5, 8.0], dtype=np.float32)
-        base2 = np.array([18.0, self.get_terrain_y(18.0, 18.0) + 0.45, 18.0], dtype=np.float32)
-        base3 = np.array([22.0, self.get_terrain_y(22.0, -14.0) + 0.45, -14.0], dtype=np.float32)
+        self.helipad_center = np.array([26.0, self.get_terrain_y(26.0, 18.0), 18.0], dtype=np.float32)
+        base1 = np.array([24.0, self.get_terrain_y(24.0, 16.0) + 0.60, 16.0], dtype=np.float32)
+        base2 = np.array([28.0, self.get_terrain_y(28.0, 16.0) + 0.60, 16.0], dtype=np.float32)
+        base3 = np.array([26.0, self.get_terrain_y(26.0, 20.5) + 0.60, 20.5], dtype=np.float32)
         self.helicopters = [
             MonitoringHelicopter(
                 callsign="HELI-RESCATE-01 (Rescate Aéreo)",
@@ -586,26 +609,33 @@ class EducationalSeismicSimulation:
                 orbit_radius=13.0,
                 orbit_angle=0.5,
                 cruise_altitude=12.5,
-                active=True,
-                state="PATRULLANDO",
+                active=False,
+                state="EN_BASE (POST-SISMO)",
+                rotor_angle=0.0,
             ),
             MonitoringHelicopter(
                 callsign="HELI-BOMBEROS-02 (Búsqueda y Fuego)",
                 base_pos=base2.copy(),
                 pos=base2.copy(),
-                orbit_center=np.array([4.0, 0.0, 6.0], dtype=np.float32),
+                orbit_center=np.array([12.0, 0.0, 6.0], dtype=np.float32),
                 orbit_radius=16.0,
                 orbit_angle=2.4,
                 cruise_altitude=14.5,
+                active=False,
+                state="EN_BASE (POST-SISMO)",
+                rotor_angle=0.0,
             ),
             MonitoringHelicopter(
                 callsign="HELI-FAP-03 (Monitoreo Aéreo)",
                 base_pos=base3.copy(),
                 pos=base3.copy(),
-                orbit_center=np.array([-14.0, 0.0, -6.0], dtype=np.float32),
+                orbit_center=np.array([-8.0, 0.0, -14.0], dtype=np.float32),
                 orbit_radius=18.0,
                 orbit_angle=4.1,
                 cruise_altitude=16.0,
+                active=False,
+                state="EN_BASE (POST-SISMO)",
+                rotor_angle=0.0,
             ),
         ]
 
@@ -660,6 +690,13 @@ class EducationalSeismicSimulation:
         )
 
     def trigger_alert_and_helicopters(self) -> None:
+        if self.phase != self.PHASE_POST:
+            self._play_audio("ui_click")
+            self.status_banner = (
+                "Protocolo aéreo: los helicópteros despegarán desde la base al finalizar el sismo (Post-Sismo)."
+            )
+            return
+
         self.tsunami_alert_active = True
         self._play_audio("tsunami_alert")
         if not self.heli_alert_active:
@@ -667,8 +704,10 @@ class EducationalSeismicSimulation:
             self.score += 100
             for h in self.helicopters:
                 h.active = True
-                h.state = "EN_RUTA"
-            self.status_banner = "ALERTA AÉREA ACTIVADA (+100 pts): Helicópteros desplegados para verificar emergencias."
+                h.state = "DESPEGANDO"
+            self.status_banner = (
+                "DESPEGUE POST-SISMO (+100 pts): Helicópteros elevándose desde la Base Aérea hacia Miraflores."
+            )
         else:
             if self.selected_incident is not None:
                 self.helicopters[0].orbit_center = np.array(
@@ -714,17 +753,17 @@ class EducationalSeismicSimulation:
 
         hints = {
             "DERRUMBE_MALECON": {
-                1: "1 llamada reporta caída de rocas en el acantilado.",
-                2: "2 transeúntes reportan bloqueo vial en el Malecón.",
-                3: "3 vecinos distintos confirman derrumbe en Malecón.",
+                1: "1 llamada reporta caída de rocas en Bajada Armendáriz.",
+                2: "2 transeúntes reportan bloqueo vial en Malecón Sur.",
+                3: "3 vecinos distintos confirman derrumbe en Malecón Sur.",
             },
             "DERRUMBE_EDIFICIO": {
-                1: "1 llamada anónima reporta polvo en Av. Larco.",
+                1: "1 llamada anónima reporta polvo en Av. Pardo / Espinar.",
                 2: "2 reportes indican colapso parcial de fachada.",
                 3: "3 testigos confirman edificio colapsado con heridos.",
             },
             "EXPLOSION_GAS": {
-                1: "1 llamada menciona olor fuerte a gas en Benavides.",
+                1: "1 llamada menciona olor fuerte a gas en Benavides / Reducto.",
                 2: "2 vecinos escucharon estruendo y ven humo denso.",
                 3: "3 vecinos distintos reportan humo y llamas activas.",
             },
@@ -737,13 +776,12 @@ class EducationalSeismicSimulation:
             return
         self.incidents_spawned = True
 
-        # 3 emergencias reales que escalan de 1/3 -> 2/3 -> 3/3 ("Tres personas hacen un tigre")
-        # + 2 rumores falsos (1/3 y 2/3) con duración extendida (55s–70s) para filtrarlos activamente
+        # 3 emergencias reales dispersas por todo Miraflores + 2 rumores falsos distantes (55s–70s)
         spots = [
             (
                 "Derrumbe en el Malecón",
-                "Malecón de la Reserva",
-                np.array([-14.8, self.get_terrain_y(-14.8, 12.5), 12.5], dtype=np.float32),
+                "Malecón Sur / Bajada Armendáriz",
+                np.array([-13.5, self.get_terrain_y(-13.5, 22.0), 22.0], dtype=np.float32),
                 3,
                 "DERRUMBE_MALECON",
                 True,
@@ -752,20 +790,20 @@ class EducationalSeismicSimulation:
                 120.0,
             ),
             (
-                "Rumor: Tsunami en Parque Kennedy",
-                "Parque Kennedy (Centro)",
-                np.array([-1.5, self.get_terrain_y(-1.5, 2.2), 2.2], dtype=np.float32),
+                "Rumor: Tsunami en Óvalo Gutiérrez",
+                "Zona Norte / Óvalo Gutiérrez - Av. Santa Cruz",
+                np.array([-5.5, self.get_terrain_y(-5.5, -26.0), -26.0], dtype=np.float32),
                 3,
                 "FALSO_RUMOR",
-                False,  # FALSO RUMOR (1/3 testigo; dura 60s para investigar y descartar)
+                False,  # FALSO RUMOR (1/3 testigo; dura 60s)
                 1,
                 999.0,
                 60.0,
             ),
             (
                 "Derrumbe de Edificio Multifamiliar",
-                "Av. José Larco / Tarata",
-                np.array([3.6, self.get_terrain_y(3.6, 8.5), 8.5], dtype=np.float32),
+                "Centro-Oeste / Av. Pardo - Cmdte. Espinar",
+                np.array([-7.5, self.get_terrain_y(-7.5, -2.5), -2.5], dtype=np.float32),
                 2,
                 "DERRUMBE_EDIFICIO",
                 True,
@@ -775,19 +813,19 @@ class EducationalSeismicSimulation:
             ),
             (
                 "Rumor: Caída de Puente Angamos",
-                "Av. Angamos Este",
-                np.array([10.0, self.get_terrain_y(10.0, -14.5), -14.5], dtype=np.float32),
+                "Zona Noreste / Av. Angamos Este - Vía Expresa",
+                np.array([18.5, self.get_terrain_y(18.5, -16.5), -16.5], dtype=np.float32),
                 1,
                 "FALSO_RUMOR",
-                False,  # FALSO RUMOR (2/3 testigos; sin 3er testigo, dura 68s)
-                2,
+                False,  # FALSO RUMOR (1/3 testigo; dura 68s)
+                1,
                 999.0,
                 68.0,
             ),
             (
                 "Explosión de Gas en Avenida",
-                "Av. Alfredo Benavides",
-                np.array([11.5, self.get_terrain_y(11.5, 5.0), 5.0], dtype=np.float32),
+                "Zona Sureste / Av. Benavides - Av. Reducto",
+                np.array([22.0, self.get_terrain_y(22.0, 11.5), 11.5], dtype=np.float32),
                 1,
                 "EXPLOSION_GAS",
                 True,
@@ -841,6 +879,8 @@ class EducationalSeismicSimulation:
             if inc.report_count >= 3:
                 inc.tiger_formed = True
                 self._play_audio("tiger_alert")
+                if inc.disaster_kind == "EXPLOSION_GAS":
+                    self._play_audio("siren_fire")
                 self.status_banner = (
                     f"¡3/3 TIGRE CONFIRMADO! '{inc.title}' verificado por 3 testigos. ¡Despacha la unidad ahora!"
                 )
@@ -932,7 +972,12 @@ class EducationalSeismicSimulation:
                 u.target_incident = inc
                 u.work_timer = 3.2
                 inc.assigned_unit = unit_type
-                self._play_audio("dispatch_ok")
+                siren_map = {
+                    1: "siren_fire",
+                    2: "siren_ambulance",
+                    3: "siren_police",
+                }
+                self._play_audio(siren_map.get(unit_type, "dispatch_ok"))
                 self.status_banner = f"DESPACHO 911: {u.name} en camino hacia '{inc.title}' [3/3 CONFIRMADO]."
                 return
 
@@ -945,33 +990,49 @@ class EducationalSeismicSimulation:
             self._rock_sound_cooldown = max(0.0, self._rock_sound_cooldown - dt)
 
         for idx_h, h in enumerate(self.helicopters):
-            if h.active:
-                h.rotor_angle = (h.rotor_angle + dt * 32.0) % math.tau
-                h.orbit_angle = (h.orbit_angle + dt * 0.48) % math.tau
-                if idx_h == 0 and self.selected_incident is not None:
-                    inc_p = self.selected_incident.pos
-                    desired = np.array([
-                        inc_p[0] + math.cos(h.orbit_angle) * 2.8,
-                        inc_p[1] + 7.2,
-                        inc_p[2] + math.sin(h.orbit_angle) * 2.8,
-                    ], dtype=np.float32)
-                    h.state = "RESCATE_AEREO"
-                else:
-                    desired = np.array([
-                        h.orbit_center[0] + math.cos(h.orbit_angle) * h.orbit_radius,
-                        h.cruise_altitude,
-                        h.orbit_center[2] + math.sin(h.orbit_angle) * h.orbit_radius,
-                    ], dtype=np.float32)
-                diff = desired - h.pos
-                dist = float(np.linalg.norm(diff))
-                if dist > 0.15:
-                    fly_speed = 15.0 if h.state in ("EN_RUTA", "RESCATE_AEREO") else 8.0
-                    step = min(dist, fly_speed * dt)
-                    h.pos += (diff / dist) * step
-                    if dist < 3.0 and h.state != "RESCATE_AEREO":
-                        h.state = "MONITOREANDO"
-                elif h.state != "RESCATE_AEREO":
+            if not h.active:
+                h.rotor_angle = 0.0
+                h.pos = h.base_pos.copy()
+                h.state = "EN_BASE (POST-SISMO)"
+                continue
+
+            h.rotor_angle = (h.rotor_angle + dt * 32.0) % math.tau
+            h.orbit_angle = (h.orbit_angle + dt * 0.48) % math.tau
+
+            # Despegue vertical suave desde la base antes de desplazarse a patrullar
+            if h.state == "DESPEGANDO":
+                h.pos[0] = h.base_pos[0]
+                h.pos[2] = h.base_pos[2]
+                h.pos[1] = min(h.cruise_altitude, float(h.pos[1]) + 4.5 * dt)
+                if h.pos[1] >= h.cruise_altitude - 0.12:
+                    h.pos[1] = h.cruise_altitude
+                    h.state = "EN_RUTA"
+                continue
+
+            if idx_h == 0 and self.selected_incident is not None:
+                inc_p = self.selected_incident.pos
+                desired = np.array([
+                    inc_p[0] + math.cos(h.orbit_angle) * 2.8,
+                    inc_p[1] + 7.2,
+                    inc_p[2] + math.sin(h.orbit_angle) * 2.8,
+                ], dtype=np.float32)
+                h.state = "RESCATE_AEREO"
+            else:
+                desired = np.array([
+                    h.orbit_center[0] + math.cos(h.orbit_angle) * h.orbit_radius,
+                    h.cruise_altitude,
+                    h.orbit_center[2] + math.sin(h.orbit_angle) * h.orbit_radius,
+                ], dtype=np.float32)
+            diff = desired - h.pos
+            dist = float(np.linalg.norm(diff))
+            if dist > 0.15:
+                fly_speed = 15.0 if h.state in ("EN_RUTA", "RESCATE_AEREO") else 8.0
+                step = min(dist, fly_speed * dt)
+                h.pos += (diff / dist) * step
+                if dist < 3.0 and h.state != "RESCATE_AEREO":
                     h.state = "MONITOREANDO"
+            elif h.state != "RESCATE_AEREO":
+                h.state = "MONITOREANDO"
 
         for ped in self.pedestrians:
             ped.walk_phase = (ped.walk_phase + dt * (10.5 if ped.evacuating else 5.2)) % math.tau
@@ -1212,6 +1273,8 @@ class EducationalSeismicSimulation:
                     if inc.report_count >= 3:
                         inc.tiger_formed = True
                         self._play_audio("tiger_alert")
+                        if inc.disaster_kind == "EXPLOSION_GAS":
+                            self._play_audio("siren_fire")
                         self.status_banner = (
                             f"¡3/3 TIGRE CONFIRMADO! 3 testigos reportan '{inc.title}'. ¡Despacha la unidad requerida!"
                         )

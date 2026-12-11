@@ -533,8 +533,54 @@ class MirafloresRendererApp:
                 3.0,
             )
 
-        # 4. Helicópteros 3D de Rescate, Bomberos y Monitoreo (aType = 5.0 -> NUNCA vibran)
+        # 4. Base Aérea / Helipuerto delimitado + Helicópteros 3D (en base hasta Post-Sismo, aType = 5.0 -> NUNCA vibran)
+        helipad_c = getattr(self.sim, "helipad_center", None)
+        if helipad_c is not None:
+            # Plataforma principal del Helipuerto Este (Parque Reducto)
+            idx = self._push_instance(
+                idx,
+                helipad_c + np.array([0.0, 0.03, 0.0], dtype=np.float32),
+                [9.4, 0.08, 9.4],
+                [0.16, 0.19, 0.24],
+                3.0,
+            )
+            # Marco perimetral amarillo de seguridad
+            for bx, bz, sx, sz in [
+                (0.0, -4.65, 9.5, 0.18),
+                (0.0,  4.65, 9.5, 0.18),
+                (-4.65, 0.0, 0.18, 9.5),
+                ( 4.65, 0.0, 0.18, 9.5),
+            ]:
+                idx = self._push_instance(
+                    idx,
+                    helipad_c + np.array([bx, 0.08, bz], dtype=np.float32),
+                    [sx, 0.04, sz],
+                    [0.98, 0.80, 0.14],
+                    3.0,
+                )
+            # Marca blanca "H" central del helipuerto
+            for hx, hz, hsx, hsz in [
+                (-1.0, 0.0, 0.32, 2.4),
+                ( 1.0, 0.0, 0.32, 2.4),
+                ( 0.0, 0.0, 2.0, 0.34),
+            ]:
+                idx = self._push_instance(
+                    idx,
+                    helipad_c + np.array([hx, 0.08, hz], dtype=np.float32),
+                    [hsx, 0.03, hsz],
+                    [0.95, 0.97, 1.0],
+                    3.0,
+                )
+
         for h_idx, h in enumerate(self.sim.helicopters):
+            # Plataforma individual de estacionamiento en base
+            idx = self._push_instance(
+                idx,
+                h.base_pos + np.array([0.0, -0.54, 0.0], dtype=np.float32),
+                [2.8, 0.05, 2.8],
+                [0.24, 0.28, 0.34] if h.active else [0.92, 0.72, 0.18],
+                3.0,
+            )
             is_rescue = (h_idx == 0)
             is_fire_heli = (h_idx == 1)
             body_col = (
@@ -542,7 +588,7 @@ class MirafloresRendererApp:
                 else ([0.95, 0.42, 0.10] if is_fire_heli else [0.14, 0.34, 0.56])
             )
             if not h.active:
-                body_col = [c * 0.65 for c in body_col]
+                body_col = [c * 0.85 for c in body_col]
 
             # Fuselaje principal
             idx = self._push_instance(
@@ -1084,12 +1130,12 @@ class MirafloresRendererApp:
                             self.dragging = True
                             self.last_mouse = event.pos
                     elif event.button == 4:
-                        if not self.hud.panel_hidden and event.pos[0] <= 444 and 60 <= event.pos[1] <= self.height - 70:
+                        if not self.hud.panel_hidden and event.pos[0] >= self.width - 444 and 110 <= event.pos[1] <= self.height - 68:
                             self.hud.inc_scroll = max(0, self.hud.inc_scroll - 1)
                         else:
                             self.cam_dist = max(8.0, self.cam_dist - 3.5)
                     elif event.button == 5:
-                        if not self.hud.panel_hidden and event.pos[0] <= 444 and 60 <= event.pos[1] <= self.height - 70:
+                        if not self.hud.panel_hidden and event.pos[0] >= self.width - 444 and 110 <= event.pos[1] <= self.height - 68:
                             self.hud.inc_scroll += 1
                         else:
                             self.cam_dist = min(145.0, self.cam_dist + 4.5)
