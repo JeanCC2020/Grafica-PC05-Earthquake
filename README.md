@@ -2,6 +2,9 @@
 
 Simulador interactivo en 3D desarrollado con **Python, PyOpenGL y Pygame** que modela la propagación de ondas sísmicas ($8.0\text{ M}_\text{w}$) desde un epicentro marino hacia la costa y distrito de Miraflores (Lima, Perú), integrando topografía DEM real, visualización de respuesta estructural mediante shaders GLSL, sismograma en tiempo real y gestión de emergencias 911.
 
+### Demo
+https://drive.google.com/drive/folders/1qH7hod5lbdIt5afMn1RL_iaNYgnVt7KI?usp=sharing
+
 ---
 
 ## Capturas de Pantalla
