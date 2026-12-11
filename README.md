@@ -6,11 +6,14 @@ Simulador interactivo en 3D desarrollado con **Python, PyOpenGL y Pygame** que m
 
 ## Capturas de Pantalla
 
-> *(Espacio reservado para las vistas del simulador en `docs/`)*
-> - **Vista Nocturna Iluminada y Propagación de Ondas (Ruido / P / S)**
-> - **Sismograma Tiempo-Historia y Estación Acelerográfica IGP (Malecón)**
-> - **Despacho de Unidades 911, Evacuación a Parques y Rescate Aéreo**
+### Vista Nocturna Iluminada y Propagación de Ondas (Ruido / P / S)
+![Vista Nocturna y Ondas Sísmicas](docs/vista_nocturna.png)
 
+### Sismograma Tiempo-Historia y Estación Acelerográfica IGP (Malecón)
+![Sismograma y Ondas P/S](docs/ondas_ps_sismograma.png)
+
+### Despacho de Unidades 911, Evacuación a Parques y Rescate Aéreo
+![Emergencias 911 y Helicópteros](docs/emergencias_911.png)
 ---
 
 ## Arquitectura del Proyecto
